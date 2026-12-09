@@ -276,7 +276,7 @@ func startMonitoring() {
 }
 
 func main() {
-	// Load the .env file
+	// Load the .env file (will be ignored on Render since there is no .env file there)
 	err := godotenv.Load()
 	if err != nil {
 		log.Println("⚠️ No .env file found. Using system environment variables.")
@@ -299,7 +299,6 @@ func main() {
 	go startMonitoring()
 
 	fmt.Println("✅ Connected to PostgreSQL!")
-	fmt.Println("🚀 Server starting on http://localhost:8080")
 
 	http.HandleFunc("/api/sources", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {
@@ -317,5 +316,11 @@ func main() {
 	http.HandleFunc("/api/incidents", getIncidentsHandler)
 	http.HandleFunc("/api/history", getHistoryHandler)
 
-	http.ListenAndServe(":8080", nil)
+	// Dynamic Port Logic for Render
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8080" // Default to 8080 for local development
+	}
+	fmt.Printf("🚀 Server starting on port %s\n", port)
+	http.ListenAndServe(":"+port, nil)
 }
