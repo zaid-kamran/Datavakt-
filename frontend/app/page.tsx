@@ -15,10 +15,10 @@ export default function Dashboard() {
   const [aiReports, setAiReports] = useState<Record<number, string>>({});
   const [investigating, setInvestigating] = useState<number | null>(null);
 
-  useEffect(() => {
-    // HARDCODED BACKEND URL SO VERCEL FINDS IT
-    const apiUrl = "https://datavakt-backend.onrender.com";
+  // Dynamically uses Vercel env var, or falls back to local
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
 
+  useEffect(() => {
     const fetchWithRetry = async (url: string, retries = 4) => {
       for (let i = 0; i < retries; i++) {
         try {
@@ -46,23 +46,21 @@ export default function Dashboard() {
         console.error("Failed to fetch data", err);
         setLoading(false);
       });
-  }, []);
+  }, [apiUrl]);
 
   const investigateIncident = async (id: number) => {
     setInvestigating(id);
     try {
-      // HARDCODED BACKEND URL FOR THE AI AGENT
-      const apiUrl = "https://datavakt-backend.onrender.com";
       const res = await fetch(`${apiUrl}/api/investigate?id=${id}`);
-      const data = await res.json();
       
-      if (data.report) {
-        setAiReports((prev) => ({ ...prev, [id]: data.report }));
-      } else {
-        alert("Ollama is not running locally. The AI feature only works on your local computer!");
+      if (!res.ok) {
+        throw new Error("Cloud backend cannot reach local Ollama.");
       }
-    } catch (err) {
-      alert("Make sure Ollama is running locally on your computer!");
+      
+      const data = await res.json();
+      setAiReports((prev) => ({ ...prev, [id]: data.report }));
+    } catch (err: any) {
+      alert(`🤖 AI Notice: ${err.message} \n\nThis is expected on the live cloud version! The AI agent is designed to run locally for privacy and to avoid API costs.`);
     } finally {
       setInvestigating(null);
     }
@@ -72,7 +70,7 @@ export default function Dashboard() {
     return (
       <main className="min-h-screen bg-gray-900 text-white p-10 flex items-center justify-center">
         <div className="text-center">
-          <p className="text-xl text-blue-400 animate-pulse mb-2">Waking up the backend...</p>
+          <p className="text-xl text-blue-400 animate-pulse mb-2">Connecting to backend...</p>
         </div>
       </main>
     );
