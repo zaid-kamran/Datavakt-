@@ -15,8 +15,10 @@ export default function Dashboard() {
   const [aiReports, setAiReports] = useState<Record<number, string>>({});
   const [investigating, setInvestigating] = useState<number | null>(null);
 
-  // Dynamically uses Vercel env var, or falls back to local
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+  // SMART URL DETECTION: 
+  // If we are on localhost, use local Go server. If on Vercel, use Render.
+  const isLocal = typeof window !== "undefined" && window.location.hostname === "localhost";
+  const apiUrl = isLocal ? "http://localhost:8080" : "https://datavakt-backend.onrender.com";
 
   useEffect(() => {
     const fetchWithRetry = async (url: string, retries = 4) => {
@@ -60,7 +62,11 @@ export default function Dashboard() {
       const data = await res.json();
       setAiReports((prev) => ({ ...prev, [id]: data.report }));
     } catch (err: any) {
-      alert(`🤖 AI Notice: ${err.message} \n\nThis is expected on the live cloud version! The AI agent is designed to run locally for privacy and to avoid API costs.`);
+      if (isLocal) {
+        alert(`Error: ${err.message}. Make sure Ollama is running locally!`);
+      } else {
+        alert(`🤖 AI Notice: The AI agent is designed to run 100% locally for privacy and to avoid API costs. Deploy it locally to see the magic!`);
+      }
     } finally {
       setInvestigating(null);
     }
@@ -70,7 +76,7 @@ export default function Dashboard() {
     return (
       <main className="min-h-screen bg-gray-900 text-white p-10 flex items-center justify-center">
         <div className="text-center">
-          <p className="text-xl text-blue-400 animate-pulse mb-2">Connecting to backend...</p>
+          <p className="text-xl text-blue-400 animate-pulse mb-2">Waking up the backend...</p>
         </div>
       </main>
     );
