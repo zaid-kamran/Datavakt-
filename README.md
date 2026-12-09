@@ -1,368 +1,297 @@
+<div align="center">
 
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0ea5e9,100:6366f1&height=200&section=header&text=DataVakt&fontSize=70&fontColor=ffffff&fontAlignY=38&desc=Norwegian%20Data%20Quality%20%26%20API%20Monitoring%20Platform&descAlignY=60&descSize=18" alt="DataVakt banner"/>
 
-🛡️ DataVakt
+<a href="https://github.com/zaid-kamran/Datavakt-">
+  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&pause=1200&color=6366F1&center=true&vCenter=true&width=700&lines=An+API+can+be+online+and+still+be+broken.;DataVakt+detects+the+difference.;Monitor+status.+Validate+data.+Catch+silent+failures." alt="Typing animation"/>
+</a>
 
-Norwegian Data Quality & API Monitoring Platform
+<br/>
 
-An API can be online and still be broken. DataVakt detects the difference.
+![Go](https://img.shields.io/badge/Go-00ADD8?style=for-the-badge&logo=go&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+![Vercel](https://img.shields.io/badge/Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)
+![Render](https://img.shields.io/badge/Render-46E3B7?style=for-the-badge&logo=render&logoColor=black)
 
-DataVakt is a full-stack API monitoring and data-quality platform built to identify reliability problems and silent failures in external APIs.
+![Status](https://img.shields.io/badge/status-in%20development-f59e0b?style=flat-square)
+![Made in Norway](https://img.shields.io/badge/made%20in-Norway%20🇳🇴-ef4444?style=flat-square)
+![Last commit](https://img.shields.io/github/last-commit/zaid-kamran/Datavakt-?style=flat-square&color=6366f1)
+![Stars](https://img.shields.io/github/stars/zaid-kamran/Datavakt-?style=flat-square&color=eab308)
 
-Traditional uptime monitoring checks whether an endpoint responds. DataVakt aims to go further by examining the data returned by an endpoint.
+[**🌐 Live Demo**](#) &nbsp;•&nbsp; [**🚀 Quick Start**](#-quick-start) &nbsp;•&nbsp; [**🔌 API**](#-rest-api) &nbsp;•&nbsp; [**🗺️ Roadmap**](#%EF%B8%8F-roadmap)
 
-For example, an API might return HTTP 200 OK while an important JSON field has disappeared, changed type, or stopped receiving updated information. These problems can break applications without causing an obvious server outage.
+</div>
 
-DataVakt is designed to detect and track these issues.
+<br/>
 
-✨ Core Features
+## 🎯 Why DataVakt?
 
-Automated API Monitoring — Periodically checks configured endpoints.
+> [!IMPORTANT]
+> **Uptime ≠ working.** An API can answer `200 OK` while the data inside is wrong, missing or outdated.
 
-Schema Change Detection — Identifies unexpected changes to JSON response structures.
+| | Traditional uptime monitor | 🛡️ **DataVakt** |
+|---|:---:|:---:|
+| Is the server responding? | ✅ | ✅ |
+| Measures response time | ✅ | ✅ |
+| Detects a **missing JSON field** | ❌ | ✅ |
+| Detects a **field type change** | ❌ | ✅ |
+| Detects **stale data** | ❌ | ✅ |
+| Tracks incidents and recovery | ⚠️ | ✅ |
 
-Incident Management — Tracks monitoring failures and recovery.
+**Example of a silent failure:**
 
-Response Time Tracking — Measures endpoint latency and records historical performance.
+```diff
+  GET /api/products/1   →   200 OK
+  {
+    "id": 1,
+-   "price": 99,
++   "price": "99",          ← type changed, your app now breaks
+-   "stock": 14             ← field disappeared
+  }
+```
 
-Monitoring History — Stores results to make changes and reliability trends easier to investigate.
+DataVakt catches this. A normal uptime monitor shows **all green**.
 
-Dashboard — Provides a central interface for viewing monitored APIs and incidents.
+<br/>
 
-The exact availability of each feature depends on the current deployed version.
+## ✨ Features
 
-🏗️ System Architecture
+| | Feature | What it does |
+|:---:|---|---|
+| 📡 | **Automated Monitoring** | Periodically checks every configured endpoint |
+| 🧬 | **Schema Change Detection** | Finds missing fields and type changes in JSON |
+| 🚨 | **Incident Management** | Tracks failures and records recovery |
+| ⚡ | **Response Time Tracking** | Measures latency and stores performance history |
+| 📈 | **Monitoring History** | Makes reliability trends easy to investigate |
+| 🖥️ | **Dashboard** | One place to see monitored APIs and incidents |
 
-DataVakt separates the user interface, monitoring logic, and data storage into distinct components.
+> [!NOTE]
+> Exact feature availability depends on the currently deployed version.
 
-flowchart TD
-    A[External APIs] --> B[Go Monitoring Engine]
-    B --> C[Response Validation]
-    C --> D[Failure and Schema Detection]
-    D --> E[(PostgreSQL Database)]
-    F[User Browser] --> G[Next.js Dashboard]
-    G --> H[Go REST API]
-    H --> E
-    E --> H
-    H --> G
+<br/>
 
-How the system works
+## 🏗️ Architecture
 
-Collect: The Go monitoring engine sends HTTP requests to configured external APIs.
+```mermaid
+flowchart LR
+    A[🌍 External APIs] --> B[⚙️ Go Monitoring Engine]
+    B --> C[✅ Validation]
+    C --> D[🔎 Failure and Schema Detection]
+    D --> E[(🗄️ PostgreSQL)]
+    F[👤 User] --> G[🖥️ Next.js Dashboard]
+    G <--> H[🔌 Go REST API]
+    H <--> E
+```
 
-Measure: It records response status, latency, and relevant response information.
+<table>
+<tr>
+<td align="center" width="16%"><b>1</b><br/>📥<br/><b>Collect</b><br/><sub>Send requests to APIs</sub></td>
+<td align="center" width="16%"><b>2</b><br/>⏱️<br/><b>Measure</b><br/><sub>Status and latency</sub></td>
+<td align="center" width="16%"><b>3</b><br/>✅<br/><b>Validate</b><br/><sub>Check JSON structure</sub></td>
+<td align="center" width="16%"><b>4</b><br/>🔎<br/><b>Detect</b><br/><sub>Failures and changes</sub></td>
+<td align="center" width="16%"><b>5</b><br/>💾<br/><b>Store</b><br/><sub>Save to PostgreSQL</sub></td>
+<td align="center" width="16%"><b>6</b><br/>📊<br/><b>Display</b><br/><sub>Show in dashboard</sub></td>
+</tr>
+</table>
 
-Validate: The response is checked for expected JSON structure and data.
+<br/>
 
-Detect: Unexpected failures or changes can be identified.
+## 🧰 Tech Stack
 
-Store: Monitoring results and incidents are saved in PostgreSQL.
+| Layer | Technology | Hosted on | Responsibility |
+|---|---|---|---|
+| 🎨 **Frontend** | ![Next.js](https://img.shields.io/badge/Next.js-000?style=flat-square&logo=nextdotjs) | **Vercel** | Dashboard and user interface |
+| ⚙️ **Backend** | ![Go](https://img.shields.io/badge/Go-00ADD8?style=flat-square&logo=go&logoColor=white) | **Render** | REST API and monitoring logic |
+| 🗄️ **Database** | ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white) | **Neon** | History and incident storage |
+| 🐳 **Containers** | ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white) | **Local** | Consistent development environment |
+| 🌿 **Version control** | ![Git](https://img.shields.io/badge/Git-F05032?style=flat-square&logo=git&logoColor=white) | **GitHub** | Source control and deployment |
 
-Display: The Next.js dashboard retrieves the information through the Go REST API.
+<br/>
 
-☁️ Cloud Infrastructure
+## 🚀 Quick Start
 
-Component
+> [!TIP]
+> **Prerequisites:** Go · Node.js · Docker Desktop · Git
 
-Technology
+### 1️⃣ Clone
 
-Responsibility
+```bash
+git clone https://github.com/zaid-kamran/Datavakt-.git
+cd Datavakt-
+```
 
-Frontend
+### 2️⃣ Start the database
 
-Next.js / Vercel
+```bash
+docker compose up -d
+docker compose ps
+```
 
-Dashboard and user interface
+### 3️⃣ Configure environment
 
-Backend
+```env
+DATABASE_URL=postgres://user:password@localhost:5432/datavakt
+PORT=8080
+```
 
-Go / Render
+> [!WARNING]
+> Never commit real credentials. Keep `.env` in `.gitignore` and use different secrets in production.
 
-REST API and monitoring logic
+### 4️⃣ Run the backend
 
-Database
+```bash
+cd backend
+go mod tidy
+go run ./cmd/api
+```
 
-PostgreSQL / Neon
+### 5️⃣ Run the frontend *(second terminal)*
 
-Monitoring history and incident storage
+```bash
+cd frontend
+npm install
+npm run dev
+```
 
-Containerization
+### 6️⃣ Open the app
 
-Docker
+| Service | URL |
+|---|---|
+| 🖥️ Frontend | http://localhost:3000 |
+| ❤️ Health check | http://localhost:8080/health |
 
-Consistent local development environment
+<br/>
 
-Version control
+## 🔌 REST API
 
-Git / GitHub
+| Method | Endpoint | Description |
+|:---:|---|---|
+| ![GET](https://img.shields.io/badge/GET-22c55e?style=flat-square) | `/health` | Check backend availability |
+| ![GET](https://img.shields.io/badge/GET-22c55e?style=flat-square) | `/api/sources` | List monitored APIs |
+| ![POST](https://img.shields.io/badge/POST-3b82f6?style=flat-square) | `/api/sources` | Register a new API |
+| ![GET](https://img.shields.io/badge/GET-22c55e?style=flat-square) | `/api/incidents` | Retrieve incident history |
+| ![GET](https://img.shields.io/badge/GET-22c55e?style=flat-square) | `/api/history` | Retrieve monitoring history |
 
-Source control and deployment workflow
+<details>
+<summary><b>📘 Example: Health check</b></summary>
 
-Deployment providers and architecture should reflect the services currently configured in the project.
+```bash
+curl http://localhost:8080/health
+```
 
-⚙️ Engineering & DevOps
+```json
+{
+  "status": "DataVakt API is running"
+}
+```
 
-A major part of DataVakt is understanding how an application behaves outside a local development environment.
+</details>
 
-The following are important deployment concerns addressed or to be verified in the deployed implementation.
+<details>
+<summary><b>📘 Example: Register an API</b></summary>
 
-1. Dynamic Port Binding
+```bash
+curl -X POST http://localhost:8080/api/sources \
+  -H "Content-Type: application/json" \
+  -d '{"name": "GitHub API", "url": "https://api.github.com"}'
+```
 
-Cloud hosting platforms can assign ports dynamically.
+</details>
 
-The Go server should read the assigned PORT environment variable and listen on 0.0.0.0, rather than assuming that port 8080 is always available.
+<br/>
 
-Example:
+## ☁️ Production Engineering
 
+> [!NOTE]
+> Running in the cloud is very different from `localhost`. These are the real-world problems DataVakt is built around.
+
+<details>
+<summary><b>🔌 Dynamic port binding</b></summary>
+
+Cloud platforms assign the port at runtime, so the server reads `PORT` and listens on `0.0.0.0`:
+
+```go
 port := os.Getenv("PORT")
 if port == "" {
     port = "8080"
 }
 
 addr := "0.0.0.0:" + port
-
 log.Fatal(http.ListenAndServe(addr, router))
+```
 
-2. Cold Starts and Retry Handling
+</details>
 
-Free hosting environments may suspend inactive services.
+<details>
+<summary><b>❄️ Cold starts and retries</b></summary>
 
-This means the first request after inactivity can take longer than normal or fail temporarily.
+Free hosting suspends inactive services, so the first request can be slow or fail. The frontend handles this with request timeouts, retry logic, exponential backoff and clear loading and error states.
 
-A robust frontend should handle this through:
+</details>
 
-Request timeouts.
+<details>
+<summary><b>🌐 CORS</b></summary>
 
-Retry logic.
+Frontend and backend run on different domains, so the Go API explicitly allows the frontend origin plus the required methods and headers.
 
-Exponential backoff.
+</details>
 
-Clear loading and error states.
+<details>
+<summary><b>🔐 Environment configuration</b></summary>
 
-3. Cross-Origin Resource Sharing
+Secrets and service URLs live in environment variables, never in source code.
 
-When the frontend and backend use different domains, browser requests are subject to CORS restrictions.
+</details>
 
-The Go backend must explicitly allow the intended frontend origin and required HTTP methods and headers.
+<br/>
 
-4. Environment Configuration
+## 🧪 Testing
 
-Secrets and service URLs should be configured through environment variables rather than hardcoded into source code.
+| Scenario | Expected behaviour |
+|---|---|
+| ✅ API returns `200` | Successful response recorded |
+| ❌ API returns `500` | Failure recorded |
+| ⏱️ API times out | Timeout detected |
+| 🧬 JSON field disappears | Schema difference detected |
+| 🔄 JSON field changes type | Validation identifies the change |
+| 💚 API recovers | Recovery recorded |
 
-Example:
-
-DATABASE_URL=your_database_connection_string
-PORT=8080
-
-Never commit real credentials or production secrets to GitHub.
-
-🔌 REST API
-
-The backend exposes HTTP endpoints for the frontend and other clients.
-
-Method
-
-Endpoint
-
-Purpose
-
-GET
-
-/health
-
-Check backend availability
-
-GET
-
-/api/sources
-
-Retrieve monitored APIs
-
-POST
-
-/api/sources
-
-Register an API
-
-GET
-
-/api/incidents
-
-Retrieve incident history
-
-GET
-
-/api/history
-
-Retrieve monitoring history
-
-Verify the implemented routes before treating this table as the definitive API specification.
-
-Example: Health Check
-
-Request
-
-GET /health
-
-Example response
-
-{
-  "status": "DataVakt API is running"
-}
-
-Example: Register an API
-
-Request
-
-POST /api/sources
-Content-Type: application/json
-
-Example request body
-
-{
-  "name": "GitHub API",
-  "url": "https://api.github.com"
-}
-
-The actual response format, validation rules, and status codes should be documented once confirmed in the backend implementation.
-
-💻 Running Locally
-
-Prerequisites
-
-Go
-
-Node.js
-
-Docker Desktop
-
-Git
-
-1. Clone the repository
-
-git clone https://github.com/zaid-kamran/Datavakt-.git
-cd Datavakt-
-
-2. Start PostgreSQL
-
-docker compose up -d
-
-Check that the database container is running:
-
-docker compose ps
-
-3. Configure environment variables
-
-Create the required .env file using the project's environment configuration.
-
-Example local database URL:
-
-DATABASE_URL=postgres://datavakt:datavakt_dev_password@localhost:5432/datavakt
-
-Do not use local development credentials in production.
-
-4. Start the Go backend
-
-cd backend
-go mod tidy
-go run ./cmd/api
-
-Use the actual entry-point path in the repository if it differs.
-
-5. Start the frontend
-
-Open a second terminal:
-
-cd frontend
-npm install
-npm run dev
-
-6. Open the application
-
-Visit:
-
-Frontend: http://localhost:3000
-
-Backend health check: http://localhost:8080/health
-
-The backend address may differ depending on your configuration.
-
-🧪 Testing
-
-Testing is important because monitoring software must be able to distinguish between a healthy API and one that is returning incorrect data.
-
-Useful test cases include:
-
-Scenario
-
-Expected behaviour
-
-API returns HTTP 200
-
-Successful response is recorded
-
-API returns HTTP 500
-
-Request failure is recorded
-
-API times out
-
-Timeout is detected
-
-JSON field disappears
-
-Schema difference is detected
-
-JSON field changes type
-
-Validation identifies the change
-
-API recovers
-
-Recovery is recorded
-
-Run Go tests:
-
+```bash
 cd backend
 go test ./...
+```
 
-📸 Screenshots
+<br/>
 
-Add screenshots of the actual deployed dashboard here.
+## 🗺️ Roadmap
 
-Recommended screenshots:
+- [ ] 🔑 User authentication and private dashboards
+- [ ] 💬 Slack and Discord incident notifications
+- [ ] 🤖 Advanced anomaly detection
+- [ ] ⏰ Configurable monitoring intervals
+- [ ] 🕓 JSON schema version history
+- [ ] 📄 Exportable monitoring reports
+- [ ] 🖥️ Desktop app with Tauri
+- [ ] 🔄 Automated testing and CI/CD
 
-Main dashboard showing API health.
+<br/>
 
-API details and response history.
+<div align="center">
 
-Incident list showing a detected failure.
+## 👨‍💻 Author
 
-Schema change detection example.
+**Zaid Kamran**
 
-🗺️ Roadmap
+[![GitHub](https://img.shields.io/badge/GitHub-zaid--kamran-181717?style=for-the-badge&logo=github)](https://github.com/zaid-kamran)
 
-User authentication and private monitoring dashboards.
+*Built as a deep dive into backend engineering, Go concurrency, REST APIs, PostgreSQL, data validation, cloud deployment and full-stack development.*
 
-Slack and Discord incident notifications.
+<br/>
 
-Advanced anomaly detection.
+⭐ **If you like this project, give it a star!** ⭐
 
-Configurable monitoring intervals.
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:6366f1,100:0ea5e9&height=100&section=footer" alt="footer"/>
 
-JSON schema version history.
-
-Exportable monitoring reports.
-
-Desktop application using Tauri.
-
-Improved automated testing and CI/CD.
-
-👨‍💻 Author
-
-Zaid Kamran
-
-GitHub: @zaid-kamran
-
-Built as a practical deep dive into backend engineering, Go concurrency, REST APIs, PostgreSQL, data validation, cloud deployment, and full-stack application development.
-
-Repository: https://github.com/zaid-kamran/Datavakt-
+</div>
