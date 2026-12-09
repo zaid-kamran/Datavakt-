@@ -34,22 +34,26 @@ export default function Dashboard() {
 
   // Fetch all data when the page loads
   useEffect(() => {
-    // --- THE FIX: Use env variable OR fallback to localhost ---
     const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
 
+    // --- THIS IS THE NEW RETRY LOGIC ---
+    const fetchWithRetry = async (url: string, retries = 4) => {
+      for (let i = 0; i < retries; i++) {
+        try {
+          const res = await fetch(url);
+          if (res.ok) return await res.json();
+        } catch (err) {
+          if (i === retries - 1) throw err; // Throw error only on the last try
+          console.log(`Backend is sleeping. Retrying in 3 seconds... (Attempt ${i + 1}/${retries})`);
+          await new Promise((resolve) => setTimeout(resolve, 3000)); // Wait 3 seconds before retrying
+        }
+      }
+    };
+
     Promise.all([
-      fetch(`${apiUrl}/api/sources`).then((res) => {
-        if (!res.ok) throw new Error("Failed to fetch sources");
-        return res.json();
-      }),
-      fetch(`${apiUrl}/api/incidents`).then((res) => {
-        if (!res.ok) throw new Error("Failed to fetch incidents");
-        return res.json();
-      }),
-      fetch(`${apiUrl}/api/history`).then((res) => {
-        if (!res.ok) throw new Error("Failed to fetch history");
-        return res.json();
-      }),
+      fetchWithRetry(`${apiUrl}/api/sources`),
+      fetchWithRetry(`${apiUrl}/api/incidents`),
+      fetchWithRetry(`${apiUrl}/api/history`),
     ])
       .then(([sourcesData, incidentsData, historyData]) => {
         setSources(sourcesData || []);
@@ -58,7 +62,7 @@ export default function Dashboard() {
         setLoading(false);
       })
       .catch((err) => {
-        console.error("Failed to fetch data", err);
+        console.error("Failed to fetch data after retries", err);
         setLoading(false);
       });
   }, []);
@@ -66,7 +70,10 @@ export default function Dashboard() {
   if (loading) {
     return (
       <main className="min-h-screen bg-gray-900 text-white p-10 flex items-center justify-center">
-        <p className="text-xl text-blue-400 animate-pulse">Loading DataVakt Dashboard...</p>
+        <div className="text-center">
+          <p className="text-xl text-blue-400 animate-pulse mb-2">Waking up the backend...</p>
+          <p className="text-gray-500 text-sm">Render's free tier sleeps. This can take up to 60 seconds.</p>
+        </div>
       </main>
     );
   }
