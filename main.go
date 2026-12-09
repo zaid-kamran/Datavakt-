@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -16,7 +17,7 @@ import (
 
 var db *pgxpool.Pool
 
-// --- Structs for JSON responses ---
+// --- Structs ---
 type APIRequest struct {
 	Name   string `json:"name"`
 	URL    string `json:"url"`
@@ -40,14 +41,14 @@ type HistoryRecord struct {
 	CheckedAt      time.Time `json:"checked_at"`
 }
 
-// --- DAY 11: CORS Helper Function ---
+// --- CORS Helper ---
 func enableCORS(w http.ResponseWriter) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
 }
 
-// --- DAY 10: POST Handler with Validation ---
+// --- Day 3 & 10: Handlers ---
 func addSourceHandler(w http.ResponseWriter, r *http.Request) {
 	enableCORS(w)
 	if r.Method == http.MethodOptions {
@@ -62,12 +63,10 @@ func addSourceHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid JSON", http.StatusBadRequest)
 		return
 	}
-
 	if req.Name == "" || req.URL == "" {
 		http.Error(w, "Both 'name' and 'url' are required", http.StatusBadRequest)
 		return
 	}
-
 	if req.Status == "" {
 		req.Status = "active"
 	}
@@ -81,7 +80,6 @@ func addSourceHandler(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(w, "Successfully added %s to the database!", req.Name)
 }
 
-// --- DAY 3: GET Sources Handler ---
 func getSourcesHandler(w http.ResponseWriter, r *http.Request) {
 	enableCORS(w)
 	ctx := context.Background()
@@ -91,7 +89,6 @@ func getSourcesHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer rows.Close()
-
 	var sources []APIRequest
 	for rows.Next() {
 		var s APIRequest
@@ -103,7 +100,6 @@ func getSourcesHandler(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(sources)
 }
 
-// --- DAY 10: GET Incidents Handler ---
 func getIncidentsHandler(w http.ResponseWriter, r *http.Request) {
 	enableCORS(w)
 	ctx := context.Background()
@@ -113,13 +109,10 @@ func getIncidentsHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer rows.Close()
-
 	var incidents []Incident
 	for rows.Next() {
 		var i Incident
-		err := rows.Scan(&i.ID, &i.SourceID, &i.Description, &i.Status, &i.StartedAt, &i.ResolvedAt)
-		if err != nil {
-			log.Println("Scan error:", err)
+		if err := rows.Scan(&i.ID, &i.SourceID, &i.Description, &i.Status, &i.StartedAt, &i.ResolvedAt); err != nil {
 			continue
 		}
 		incidents = append(incidents, i)
@@ -128,7 +121,6 @@ func getIncidentsHandler(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(incidents)
 }
 
-// --- DAY 10: GET History Handler ---
 func getHistoryHandler(w http.ResponseWriter, r *http.Request) {
 	enableCORS(w)
 	ctx := context.Background()
@@ -138,13 +130,10 @@ func getHistoryHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer rows.Close()
-
 	var history []HistoryRecord
 	for rows.Next() {
 		var h HistoryRecord
-		err := rows.Scan(&h.ID, &h.SourceID, &h.StatusCode, &h.ResponseTimeMs, &h.CheckedAt)
-		if err != nil {
-			log.Println("Scan error:", err)
+		if err := rows.Scan(&h.ID, &h.SourceID, &h.StatusCode, &h.ResponseTimeMs, &h.CheckedAt); err != nil {
 			continue
 		}
 		history = append(history, h)
@@ -153,7 +142,73 @@ func getHistoryHandler(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(history)
 }
 
-// --- Background Logic (Days 6-9) ---
+// --- UPDATED: AI AGENT HANDLER WITH CONTEXT ---
+func investigateHandler(w http.ResponseWriter, r *http.Request) {
+	enableCORS(w)
+	if r.Method == http.MethodOptions {
+		return
+	}
+
+	incidentID := r.URL.Query().Get("id")
+	if incidentID == "" {
+		http.Error(w, "Missing incident id", http.StatusBadRequest)
+		return
+	}
+
+	ctx := context.Background()
+
+	// 1. Fetch the incident AND the API URL associated with it
+	var desc string
+	var url string
+	query := `
+		SELECT i.description, s.url 
+		FROM incidents i 
+		JOIN monitored_sources s ON i.source_id = s.id 
+		WHERE i.id = $1`
+	err := db.QueryRow(ctx, query, incidentID).Scan(&desc, &url)
+	if err != nil {
+		http.Error(w, "Incident not found", http.StatusNotFound)
+		return
+	}
+
+	// 2. Create a much smarter prompt with context
+	prompt := fmt.Sprintf(`You are DataVakt, an expert AI Site Reliability Engineer (SRE). 
+A monitoring incident has occurred. 
+Target URL: %s
+Incident Details: "%s"
+
+Provide a professional, short investigation report. Use exactly this format:
+**Possible Cause:** (1 sentence)
+**Recommended Action:** (1 sentence)
+Keep your answer under 3 sentences total.`, url, desc)
+
+	// 3. Send the request to Ollama (Local AI)
+	ollamaReq := map[string]interface{}{
+		"model":  "qwen2.5:1.5b",
+		"prompt": prompt,
+		"stream": false,
+	}
+	jsonData, _ := json.Marshal(ollamaReq)
+
+	resp, err := http.Post("http://localhost:11434/api/generate", "application/json", bytes.NewBuffer(jsonData))
+	if err != nil {
+		http.Error(w, "Failed to connect to local Ollama server. Is it running?", http.StatusInternalServerError)
+		return
+	}
+	defer resp.Body.Close()
+
+	// 4. Read the AI's response
+	bodyBytes, _ := io.ReadAll(resp.Body)
+	var ollamaResp struct {
+		Response string `json:"response"`
+	}
+	json.Unmarshal(bodyBytes, &ollamaResp)
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{"report": ollamaResp.Response})
+}
+
+// --- Background Logic ---
 func saveCheckResult(sourceID int, statusCode int, responseTime time.Duration) {
 	ctx := context.Background()
 	timeMs := int(responseTime.Milliseconds())
@@ -185,7 +240,6 @@ func createIncident(sourceID int, description string) {
 	if err == nil {
 		return
 	}
-
 	_, err = db.Exec(ctx, "INSERT INTO incidents (source_id, description) VALUES ($1, $2)", sourceID, description)
 	if err == nil {
 		fmt.Printf("🚨 INCIDENT CREATED: %s\n", description)
@@ -203,7 +257,6 @@ func resolveIncidents(sourceID int) {
 func checkAPI(sourceID int, url string) {
 	client := &http.Client{Timeout: 5 * time.Second}
 	start := time.Now()
-
 	resp, err := client.Get(url)
 	if err != nil {
 		duration := time.Since(start)
@@ -213,31 +266,25 @@ func checkAPI(sourceID int, url string) {
 		return
 	}
 	defer resp.Body.Close()
-
 	duration := time.Since(start)
 	saveCheckResult(sourceID, resp.StatusCode, duration)
-
 	if resp.StatusCode >= 400 {
 		createIncident(sourceID, fmt.Sprintf("API returned HTTP %d", resp.StatusCode))
 		return
 	}
 	resolveIncidents(sourceID)
-
 	bodyBytes, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return
 	}
-
 	var jsonData map[string]interface{}
 	if err := json.Unmarshal(bodyBytes, &jsonData); err != nil {
 		return
 	}
-
 	var currentKeys []string
 	for key := range jsonData {
 		currentKeys = append(currentKeys, key)
 	}
-
 	previousKeys := getPreviousKeys(sourceID)
 	if previousKeys != nil {
 		for _, oldKey := range previousKeys {
@@ -276,16 +323,10 @@ func startMonitoring() {
 }
 
 func main() {
-	// Load the .env file (will be ignored on Render since there is no .env file there)
-	err := godotenv.Load()
-	if err != nil {
-		log.Println("⚠️ No .env file found. Using system environment variables.")
-	}
-
-	// Read the URL from the environment
+	godotenv.Load()
 	dbUrl := os.Getenv("DATABASE_URL")
 	if dbUrl == "" {
-		log.Fatal("❌ DATABASE_URL is not set in the environment!")
+		log.Fatal("❌ DATABASE_URL is not set!")
 	}
 
 	ctx := context.Background()
@@ -297,7 +338,6 @@ func main() {
 	defer db.Close()
 
 	go startMonitoring()
-
 	fmt.Println("✅ Connected to PostgreSQL!")
 
 	http.HandleFunc("/api/sources", func(w http.ResponseWriter, r *http.Request) {
@@ -312,16 +352,16 @@ func main() {
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		}
 	})
-
 	http.HandleFunc("/api/incidents", getIncidentsHandler)
 	http.HandleFunc("/api/history", getHistoryHandler)
 
-	// Dynamic Port Logic for Render
+	// AI ROUTE
+	http.HandleFunc("/api/investigate", investigateHandler)
+
 	port := os.Getenv("PORT")
 	if port == "" {
-		port = "8080" // Default to 8080 for local development
+		port = "8080"
 	}
 	fmt.Printf("🚀 Server starting on port %s\n", port)
-	// Change the line to this exactly:
 	http.ListenAndServe("0.0.0.0:"+port, nil)
 }

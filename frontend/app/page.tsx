@@ -2,51 +2,32 @@
 
 import { useEffect, useState } from "react";
 
-// --- Define our data types ---
-type APIRequest = {
-  name: string;
-  url: string;
-  status: string;
-};
-
-type Incident = {
-  id: number;
-  source_id: number;
-  description: string;
-  status: string;
-  started_at: string;
-  resolved_at: string | null;
-};
-
-type HistoryRecord = {
-  id: number;
-  source_id: number;
-  status_code: number;
-  response_time_ms: number;
-  checked_at: string;
-};
+type APIRequest = { name: string; url: string; status: string; };
+type Incident = { id: number; source_id: number; description: string; status: string; started_at: string; resolved_at: string | null; };
+type HistoryRecord = { id: number; source_id: number; status_code: number; response_time_ms: number; checked_at: string; };
 
 export default function Dashboard() {
   const [sources, setSources] = useState<APIRequest[]>([]);
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [history, setHistory] = useState<HistoryRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  
+  // NEW: State to hold AI reports and loading status
+  const [aiReports, setAiReports] = useState<Record<number, string>>({});
+  const [investigating, setInvestigating] = useState<number | null>(null);
 
-  // Fetch all data when the page loads
   useEffect(() => {
-    // HARDCODED FOR TESTING: Bypassing Vercel's environment variables
-    const apiUrl = "https://datavakt-backend.onrender.com"; 
+    // If running locally, this hits localhost. 
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
 
-    // --- THE RETRY LOGIC ---
     const fetchWithRetry = async (url: string, retries = 4) => {
       for (let i = 0; i < retries; i++) {
         try {
           const res = await fetch(url);
           if (res.ok) return await res.json();
         } catch (err) {
-          if (i === retries - 1) throw err; 
-          console.log(`Backend is sleeping. Retrying in 3 seconds... (Attempt ${i + 1}/${retries})`);
-          await new Promise((resolve) => setTimeout(resolve, 3000)); 
+          if (i === retries - 1) throw err;
+          await new Promise((resolve) => setTimeout(resolve, 3000));
         }
       }
     };
@@ -63,17 +44,31 @@ export default function Dashboard() {
         setLoading(false);
       })
       .catch((err) => {
-        console.error("Failed to fetch data after retries", err);
+        console.error("Failed to fetch data", err);
         setLoading(false);
       });
   }, []);
+
+  // NEW: Function to call the AI Agent
+  const investigateIncident = async (id: number) => {
+    setInvestigating(id);
+    try {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+      const res = await fetch(`${apiUrl}/api/investigate?id=${id}`);
+      const data = await res.json();
+      setAiReports((prev) => ({ ...prev, [id]: data.report }));
+    } catch (err) {
+      alert("Make sure Ollama is running locally!");
+    } finally {
+      setInvestigating(null);
+    }
+  };
 
   if (loading) {
     return (
       <main className="min-h-screen bg-gray-900 text-white p-10 flex items-center justify-center">
         <div className="text-center">
           <p className="text-xl text-blue-400 animate-pulse mb-2">Waking up the backend...</p>
-          <p className="text-gray-500 text-sm">Render's free tier sleeps. This can take up to 60 seconds.</p>
         </div>
       </main>
     );
@@ -83,13 +78,11 @@ export default function Dashboard() {
     <main className="min-h-screen bg-gray-900 text-white p-10 font-sans">
       <div className="max-w-6xl mx-auto space-y-10">
         
-        {/* HEADER */}
         <header>
           <h1 className="text-4xl font-bold mb-2">DataVakt Dashboard</h1>
           <p className="text-gray-400">Monitoring the health of your APIs</p>
         </header>
 
-        {/* SECTION 1: MONITORED APIS */}
         <section>
           <h2 className="text-2xl font-semibold mb-4 border-b border-gray-700 pb-2">Monitored Sources</h2>
           <div className="grid gap-4 md:grid-cols-2">
@@ -97,9 +90,7 @@ export default function Dashboard() {
               <div key={index} className="bg-gray-800 p-6 rounded-xl border border-gray-700 shadow-lg">
                 <div className="flex justify-between items-center">
                   <h3 className="text-xl font-semibold text-white">{source.name}</h3>
-                  <span className="bg-green-500/20 text-green-400 px-3 py-1 rounded-full text-sm font-medium">
-                    {source.status}
-                  </span>
+                  <span className="bg-green-500/20 text-green-400 px-3 py-1 rounded-full text-sm font-medium">{source.status}</span>
                 </div>
                 <p className="text-gray-400 mt-2 font-mono text-sm">{source.url}</p>
               </div>
@@ -107,7 +98,6 @@ export default function Dashboard() {
           </div>
         </section>
 
-        {/* SECTION 2: INCIDENTS */}
         <section>
           <h2 className="text-2xl font-semibold mb-4 border-b border-gray-700 pb-2">Recent Incidents</h2>
           {incidents.length === 0 ? (
@@ -116,20 +106,35 @@ export default function Dashboard() {
             <div className="space-y-4">
               {incidents.map((incident) => (
                 <div key={incident.id} className={`p-4 rounded-lg border-l-4 ${incident.status === 'open' ? 'border-red-500 bg-red-500/10' : 'border-green-500 bg-green-500/10'}`}>
-                  <div className="flex justify-between">
-                    <p className="font-semibold">{incident.description}</p>
-                    <span className={`text-sm font-bold uppercase ${incident.status === 'open' ? 'text-red-400' : 'text-green-400'}`}>
-                      {incident.status}
-                    </span>
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <p className="font-semibold">{incident.description}</p>
+                      <p className="text-gray-400 text-sm mt-1">Source ID: {incident.source_id} | Started: {new Date(incident.started_at).toLocaleString()}</p>
+                    </div>
+                    
+                    {/* NEW AI BUTTON */}
+                    <button 
+                      onClick={() => investigateIncident(incident.id)}
+                      disabled={investigating === incident.id}
+                      className="bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold py-2 px-4 rounded transition-colors disabled:opacity-50"
+                    >
+                      {investigating === incident.id ? "🤖 Thinking..." : "🤖 Investigate with AI"}
+                    </button>
                   </div>
-                  <p className="text-gray-400 text-sm mt-1">Source ID: {incident.source_id} | Started: {new Date(incident.started_at).toLocaleString()}</p>
+                  
+                  {/* NEW AI REPORT DISPLAY */}
+                  {aiReports[incident.id] && (
+                    <div className="mt-4 p-4 bg-gray-900/50 rounded border border-purple-500/30">
+                      <p className="text-purple-400 text-xs font-bold uppercase mb-2">AI SRE Investigation Report</p>
+                      <p className="text-gray-300 text-sm whitespace-pre-wrap">{aiReports[incident.id]}</p>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
           )}
         </section>
 
-        {/* SECTION 3: HISTORY */}
         <section>
           <h2 className="text-2xl font-semibold mb-4 border-b border-gray-700 pb-2">Recent Monitoring History</h2>
           <div className="bg-gray-800 rounded-xl border border-gray-700 overflow-hidden">
@@ -147,9 +152,7 @@ export default function Dashboard() {
                   <tr key={record.id} className="hover:bg-gray-700/50 transition-colors">
                     <td className="px-6 py-4">API #{record.source_id}</td>
                     <td className="px-6 py-4">
-                      <span className={`px-2 py-1 rounded text-xs font-bold ${record.status_code === 200 ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>
-                        {record.status_code}
-                      </span>
+                      <span className={`px-2 py-1 rounded text-xs font-bold ${record.status_code === 200 ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>{record.status_code}</span>
                     </td>
                     <td className="px-6 py-4 text-gray-300">{record.response_time_ms} ms</td>
                     <td className="px-6 py-4 text-gray-400">{new Date(record.checked_at).toLocaleString()}</td>
