@@ -12,13 +12,12 @@ export default function Dashboard() {
   const [history, setHistory] = useState<HistoryRecord[]>([]);
   const [loading, setLoading] = useState(true);
   
-  // NEW: State to hold AI reports and loading status
   const [aiReports, setAiReports] = useState<Record<number, string>>({});
   const [investigating, setInvestigating] = useState<number | null>(null);
 
   useEffect(() => {
-    // If running locally, this hits localhost. 
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+    // HARDCODED BACKEND URL SO VERCEL FINDS IT
+    const apiUrl = "https://datavakt-backend.onrender.com";
 
     const fetchWithRetry = async (url: string, retries = 4) => {
       for (let i = 0; i < retries; i++) {
@@ -49,16 +48,21 @@ export default function Dashboard() {
       });
   }, []);
 
-  // NEW: Function to call the AI Agent
   const investigateIncident = async (id: number) => {
     setInvestigating(id);
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+      // HARDCODED BACKEND URL FOR THE AI AGENT
+      const apiUrl = "https://datavakt-backend.onrender.com";
       const res = await fetch(`${apiUrl}/api/investigate?id=${id}`);
       const data = await res.json();
-      setAiReports((prev) => ({ ...prev, [id]: data.report }));
+      
+      if (data.report) {
+        setAiReports((prev) => ({ ...prev, [id]: data.report }));
+      } else {
+        alert("Ollama is not running locally. The AI feature only works on your local computer!");
+      }
     } catch (err) {
-      alert("Make sure Ollama is running locally!");
+      alert("Make sure Ollama is running locally on your computer!");
     } finally {
       setInvestigating(null);
     }
@@ -112,7 +116,6 @@ export default function Dashboard() {
                       <p className="text-gray-400 text-sm mt-1">Source ID: {incident.source_id} | Started: {new Date(incident.started_at).toLocaleString()}</p>
                     </div>
                     
-                    {/* NEW AI BUTTON */}
                     <button 
                       onClick={() => investigateIncident(incident.id)}
                       disabled={investigating === incident.id}
@@ -122,7 +125,6 @@ export default function Dashboard() {
                     </button>
                   </div>
                   
-                  {/* NEW AI REPORT DISPLAY */}
                   {aiReports[incident.id] && (
                     <div className="mt-4 p-4 bg-gray-900/50 rounded border border-purple-500/30">
                       <p className="text-purple-400 text-xs font-bold uppercase mb-2">AI SRE Investigation Report</p>
