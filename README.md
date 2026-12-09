@@ -1,5 +1,3 @@
-
-```markdown
 <div align="center">
 
 <img src="https://capsule-render.vercel.app/api?type=waving&color=0:0ea5e9,100:6366f1&height=200&section=header&text=DataVakt&fontSize=70&fontColor=ffffff&fontAlignY=38&desc=Norwegian%20Data%20Quality%20%26%20API%20Monitoring%20Platform&descAlignY=60&descSize=18" alt="DataVakt banner"/>
@@ -40,7 +38,7 @@
 | Measures response time | ✅ | ✅ |
 | Detects a **missing JSON field** | ❌ | ✅ |
 | Detects a **field type change** | ❌ | ✅ |
-| **AI Root-Cause Analysis** | ❌ | ✅ |
+| **AI root-cause analysis** | ❌ | ✅ |
 | Tracks incidents and recovery | ⚠️ | ✅ |
 
 **Example of a silent failure:**
@@ -66,16 +64,19 @@ DataVakt catches this. A normal uptime monitor shows **all green**.
 | 📡 | **Automated Monitoring** | Periodically checks every configured endpoint |
 | 🧬 | **Schema Change Detection** | Finds missing fields and type changes in JSON |
 | 🚨 | **Incident Management** | Tracks failures and records recovery |
-| 🤖 | **Local AI SRE Agent** | Investigates incidents using open-source LLMs (Ollama) completely offline |
+| 🤖 | **Local AI Investigator** | Analyzes incidents with an open-source LLM (Ollama), running fully on your own machine |
 | ⚡ | **Response Time Tracking** | Measures latency and stores performance history |
 | 📈 | **Monitoring History** | Makes reliability trends easy to investigate |
 | 🖥️ | **Dashboard** | One place to see monitored APIs and incidents |
+
+> [!NOTE]
+> The AI Investigator runs **locally only**. On the live demo it is disabled and the dashboard shows a message instead. To try it, follow the [Quick Start](#-quick-start).
 
 <br/>
 
 ## 🏗️ Hybrid Architecture (Cloud + Local AI)
 
-DataVakt is designed with a modern hybrid architecture. The cloud handles 24/7 monitoring and data storage, while the AI inference runs 100% locally to save costs and protect data privacy.
+The cloud handles 24/7 monitoring and data storage. AI inference runs locally, which keeps hosting costs at zero and keeps your data private.
 
 ```mermaid
 flowchart TD
@@ -83,13 +84,13 @@ flowchart TD
     B --> C[✅ Validation]
     C --> D[🔎 Failure and Schema Detection]
     D --> E[(🗄️ PostgreSQL / Neon)]
-    
+
     F[👤 User] --> G[🖥️ Next.js Dashboard / Vercel]
     G <-->|REST API| H[🔌 Go Backend / Render]
     H <--> E
-    
-    G -.->|Local Request| I[🧠 Ollama / Qwen 2.5]
-    I -.->|AI Investigation| G
+
+    G -.->|Local only| I[🧠 Ollama / Qwen 2.5]
+    I -.->|AI report| G
 ```
 
 <table>
@@ -112,7 +113,7 @@ flowchart TD
 | 🎨 **Frontend** | ![Next.js](https://img.shields.io/badge/Next.js-000?style=flat-square&logo=nextdotjs) | **Vercel** | Dashboard and user interface |
 | ⚙️ **Backend** | ![Go](https://img.shields.io/badge/Go-00ADD8?style=flat-square&logo=go&logoColor=white) | **Render** | REST API and monitoring logic |
 | 🗄️ **Database** | ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white) | **Neon** | History and incident storage |
-| 🧠 **AI Agent** | ![Ollama](https://img.shields.io/badge/Ollama-000?style=flat-square&logo=ollama) | **Local** | Autonomous incident investigation (Qwen 2.5) |
+| 🧠 **AI** | ![Ollama](https://img.shields.io/badge/Ollama-000?style=flat-square&logo=ollama) | **Local** | Incident investigation (Qwen 2.5) |
 | 🐳 **Containers** | ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white) | **Local** | Consistent development environment |
 | 🌿 **Version control** | ![Git](https://img.shields.io/badge/Git-F05032?style=flat-square&logo=git&logoColor=white) | **GitHub** | Source control and deployment |
 
@@ -121,7 +122,7 @@ flowchart TD
 ## 🚀 Quick Start
 
 > [!TIP]
-> **Prerequisites:** Go · Node.js · Docker Desktop · Git · [Ollama](https://ollama.com/)
+> **Prerequisites:** Go · Node.js · Docker Desktop · Git · [Ollama](https://ollama.com/) *(only for the AI feature)*
 
 ### 1️⃣ Clone
 
@@ -139,11 +140,15 @@ docker compose ps
 
 ### 3️⃣ Configure environment
 
-Create a `.env` file in the root directory:
+Create a `.env` file in the project root:
+
 ```env
 DATABASE_URL=postgres://datavakt:datavakt_dev_password@localhost:5432/datavakt
 PORT=8080
 ```
+
+> [!WARNING]
+> These are local development credentials only. Never commit `.env` and never reuse this password in production.
 
 ### 4️⃣ Run the backend
 
@@ -160,9 +165,8 @@ npm install
 npm run dev
 ```
 
-### 6️⃣ Start the Local AI (Optional)
+### 6️⃣ Start the local AI *(optional)*
 
-To test the AI SRE agent locally, pull the model and run Ollama:
 ```bash
 ollama run qwen2.5:1.5b
 ```
@@ -172,7 +176,7 @@ ollama run qwen2.5:1.5b
 | Service | URL |
 |---|---|
 | 🖥️ Frontend | http://localhost:3000 |
-| ❤️ Backend API | http://localhost:8080/api/sources |
+| 🔌 Backend API | http://localhost:8080/api/sources |
 
 <br/>
 
@@ -184,7 +188,7 @@ ollama run qwen2.5:1.5b
 | ![POST](https://img.shields.io/badge/POST-3b82f6?style=flat-square) | `/api/sources` | Register a new API |
 | ![GET](https://img.shields.io/badge/GET-22c55e?style=flat-square) | `/api/incidents` | Retrieve incident history |
 | ![GET](https://img.shields.io/badge/GET-22c55e?style=flat-square) | `/api/history` | Retrieve monitoring history |
-| ![GET](https://img.shields.io/badge/GET-22c55e?style=flat-square) | `/api/investigate?id={id}` | Trigger local AI root-cause analysis |
+| ![GET](https://img.shields.io/badge/GET-22c55e?style=flat-square) | `/api/investigate?id={id}` | Run local AI root-cause analysis |
 
 <details>
 <summary><b>📘 Example: Register an API</b></summary>
@@ -224,14 +228,14 @@ log.Fatal(http.ListenAndServe(addr, nil))
 <details>
 <summary><b>❄️ Cold starts and retries</b></summary>
 
-Free hosting (Render) suspends inactive services, so the first request can be slow or fail. The frontend handles this with request timeouts, retry logic, and clear loading states.
+Free hosting on Render suspends inactive services, so the first request can be slow or fail. The frontend handles this with request timeouts, retry logic and clear loading states.
 
 </details>
 
 <details>
-<summary><b>🌐 Hybrid AI Routing</b></summary>
+<summary><b>🧠 Hybrid AI routing</b></summary>
 
-The Next.js frontend uses `window.location.hostname` to detect if it is running locally or in the cloud. If local, it routes AI requests to the local Go backend and Ollama. If in the cloud, it gracefully alerts the user that AI is a local-only feature.
+The Next.js frontend checks `window.location.hostname` to see whether it runs locally or in the cloud. Locally, AI requests go to the Go backend and Ollama. In the cloud, the dashboard tells the user that AI analysis is a local-only feature.
 
 </details>
 
@@ -239,7 +243,21 @@ The Next.js frontend uses `window.location.hostname` to detect if it is running 
 
 ## 📸 Screenshots
 
-*(Drag and drop your dashboard screenshot here!)*
+<!-- Upload a screenshot to a docs/ folder in the repo, then replace this comment with: ![Dashboard](docs/dashboard.png) -->
+
+*Screenshots coming soon.*
+
+<br/>
+
+## 🗺️ Roadmap
+
+- [ ] 🔑 User authentication and private dashboards
+- [ ] 💬 Slack and Discord incident notifications
+- [ ] 🤖 Cloud-hosted AI option
+- [ ] ⏰ Configurable monitoring intervals
+- [ ] 🕓 JSON schema version history
+- [ ] 📄 Exportable monitoring reports
+- [ ] 🔄 Automated testing and CI/CD
 
 <br/>
 
@@ -251,9 +269,10 @@ The Next.js frontend uses `window.location.hostname` to detect if it is running 
 
 [![GitHub](https://img.shields.io/badge/GitHub-zaid--kamran-181717?style=for-the-badge&logo=github)](https://github.com/zaid-kamran)
 
-*Built as a deep dive into backend engineering, Go concurrency, REST APIs, PostgreSQL, local AI inference, and cloud deployment.*
+*Built as a deep dive into backend engineering, Go concurrency, REST APIs, PostgreSQL, local AI inference and cloud deployment.*
 
 <br/>
 
 ⭐ **If you like this project, give it a star!** ⭐
-```
+
+</div>
