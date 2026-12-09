@@ -34,18 +34,19 @@ export default function Dashboard() {
 
   // Fetch all data when the page loads
   useEffect(() => {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+    // HARDCODED FOR TESTING: Bypassing Vercel's environment variables
+    const apiUrl = "https://datavakt-backend.onrender.com"; 
 
-    // --- THIS IS THE NEW RETRY LOGIC ---
+    // --- THE RETRY LOGIC ---
     const fetchWithRetry = async (url: string, retries = 4) => {
       for (let i = 0; i < retries; i++) {
         try {
           const res = await fetch(url);
           if (res.ok) return await res.json();
         } catch (err) {
-          if (i === retries - 1) throw err; // Throw error only on the last try
+          if (i === retries - 1) throw err; 
           console.log(`Backend is sleeping. Retrying in 3 seconds... (Attempt ${i + 1}/${retries})`);
-          await new Promise((resolve) => setTimeout(resolve, 3000)); // Wait 3 seconds before retrying
+          await new Promise((resolve) => setTimeout(resolve, 3000)); 
         }
       }
     };
