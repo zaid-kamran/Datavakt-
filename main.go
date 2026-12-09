@@ -322,5 +322,6 @@ func main() {
 		port = "8080" // Default to 8080 for local development
 	}
 	fmt.Printf("🚀 Server starting on port %s\n", port)
-	http.ListenAndServe(":"+port, nil)
+	// Change the line to this exactly:
+	http.ListenAndServe("0.0.0.0:"+port, nil)
 }
