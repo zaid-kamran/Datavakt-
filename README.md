@@ -245,7 +245,8 @@ The Next.js frontend checks `window.location.hostname` to see whether it runs lo
 
 <!-- Upload a screenshot to a docs/ folder in the repo, then replace this comment with: ![Dashboard](docs/dashboard.png) -->
 
-*Screenshots coming soon.*
+<img width="1487" height="915" alt="image" src="https://github.com/user-attachments/assets/25e9aa9b-999c-4fb4-b446-f144e86ca938" />
+
 
 <br/>
 
