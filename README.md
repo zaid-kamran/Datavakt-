@@ -1,6 +1,5 @@
 <div align="center">
 
-<type=waving&color=0:0ea5e9,100:6366f1&height=200&section=header&text=DataVakt&fontSize=70&fontColor=ffffff&fontAlignY=38&desc=Norwegian%20Data%20Quality%20%26%20API%20Monitoring%20Platform&descAlignY=60&descSize=18" alt="DataVakt banner"/>
 
 <a href="https://github.com/zaid-kamran/Datavakt-">
   <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&pause=1200&color=6366F1&center=true&vCenter=true&width=700&lines=An+API+can+be+online+and+still+be+broken.;DataVakt+detects+the+difference.;Monitor+status.+Validate+data.+Catch+silent+failures." alt="Typing animation"/>
