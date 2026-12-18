@@ -1,6 +1,5 @@
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0ea5e9,100:6366f1&height=200&section=header&text=DataVakt&fontSize=70&fontColor=ffffff&fontAlignY=38&desc=Norwegian%20Data%20Quality%20%26%20API%20Monitoring%20Platform&descAlignY=60&descSize=18" alt="DataVakt banner"/>
 
 <a href="https://github.com/zaid-kamran/Datavakt-">
   <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&pause=1200&color=6366F1&center=true&vCenter=true&width=700&lines=An+API+can+be+online+and+still+be+broken.;DataVakt+detects+the+difference.;Monitor+status.+Validate+data.+Catch+silent+failures." alt="Typing animation"/>
@@ -11,16 +10,17 @@
 ![Go](https://img.shields.io/badge/Go-00ADD8?style=for-the-badge&logo=go&logoColor=white)
 ![Next.js](https://img.shields.io/badge/Next.js-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
+![Ollama](https://img.shields.io/badge/Ollama-000000?style=for-the-badge&logo=ollama&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 ![Vercel](https://img.shields.io/badge/Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)
 ![Render](https://img.shields.io/badge/Render-46E3B7?style=for-the-badge&logo=render&logoColor=black)
 
-![Status](https://img.shields.io/badge/status-in%20development-f59e0b?style=flat-square)
+![Status](https://img.shields.io/badge/status-active-success?style=flat-square)
 ![Made in Norway](https://img.shields.io/badge/made%20in-Norway%20🇳🇴-ef4444?style=flat-square)
 ![Last commit](https://img.shields.io/github/last-commit/zaid-kamran/Datavakt-?style=flat-square&color=6366f1)
 ![Stars](https://img.shields.io/github/stars/zaid-kamran/Datavakt-?style=flat-square&color=eab308)
 
-[**🌐 Live Demo**](#) &nbsp;•&nbsp; [**🚀 Quick Start**](#-quick-start) &nbsp;•&nbsp; [**🔌 API**](#-rest-api) &nbsp;•&nbsp; [**🗺️ Roadmap**](#%EF%B8%8F-roadmap)
+[**🌐 Live Demo**](https://datavakt-zbip.vercel.app) &nbsp;•&nbsp; [**🚀 Quick Start**](#-quick-start) &nbsp;•&nbsp; [**🔌 API**](#-rest-api) &nbsp;•&nbsp; [**🗺️ Roadmap**](#%EF%B8%8F-roadmap)
 
 </div>
 
@@ -37,7 +37,7 @@
 | Measures response time | ✅ | ✅ |
 | Detects a **missing JSON field** | ❌ | ✅ |
 | Detects a **field type change** | ❌ | ✅ |
-| Detects **stale data** | ❌ | ✅ |
+| **AI root-cause analysis** | ❌ | ✅ |
 | Tracks incidents and recovery | ⚠️ | ✅ |
 
 **Example of a silent failure:**
@@ -63,26 +63,33 @@ DataVakt catches this. A normal uptime monitor shows **all green**.
 | 📡 | **Automated Monitoring** | Periodically checks every configured endpoint |
 | 🧬 | **Schema Change Detection** | Finds missing fields and type changes in JSON |
 | 🚨 | **Incident Management** | Tracks failures and records recovery |
+| 🤖 | **Local AI Investigator** | Analyzes incidents with an open-source LLM (Ollama), running fully on your own machine |
 | ⚡ | **Response Time Tracking** | Measures latency and stores performance history |
 | 📈 | **Monitoring History** | Makes reliability trends easy to investigate |
 | 🖥️ | **Dashboard** | One place to see monitored APIs and incidents |
 
 > [!NOTE]
-> Exact feature availability depends on the currently deployed version.
+> The AI Investigator runs **locally only**. On the live demo it is disabled and the dashboard shows a message instead. To try it, follow the [Quick Start](#-quick-start).
 
 <br/>
 
-## 🏗️ Architecture
+## 🏗️ Hybrid Architecture (Cloud + Local AI)
+
+The cloud handles 24/7 monitoring and data storage. AI inference runs locally, which keeps hosting costs at zero and keeps your data private.
 
 ```mermaid
-flowchart LR
+flowchart TD
     A[🌍 External APIs] --> B[⚙️ Go Monitoring Engine]
     B --> C[✅ Validation]
     C --> D[🔎 Failure and Schema Detection]
-    D --> E[(🗄️ PostgreSQL)]
-    F[👤 User] --> G[🖥️ Next.js Dashboard]
-    G <--> H[🔌 Go REST API]
+    D --> E[(🗄️ PostgreSQL / Neon)]
+
+    F[👤 User] --> G[🖥️ Next.js Dashboard / Vercel]
+    G <-->|REST API| H[🔌 Go Backend / Render]
     H <--> E
+
+    G -.->|Local only| I[🧠 Ollama / Qwen 2.5]
+    I -.->|AI report| G
 ```
 
 <table>
@@ -92,7 +99,7 @@ flowchart LR
 <td align="center" width="16%"><b>3</b><br/>✅<br/><b>Validate</b><br/><sub>Check JSON structure</sub></td>
 <td align="center" width="16%"><b>4</b><br/>🔎<br/><b>Detect</b><br/><sub>Failures and changes</sub></td>
 <td align="center" width="16%"><b>5</b><br/>💾<br/><b>Store</b><br/><sub>Save to PostgreSQL</sub></td>
-<td align="center" width="16%"><b>6</b><br/>📊<br/><b>Display</b><br/><sub>Show in dashboard</sub></td>
+<td align="center" width="16%"><b>6</b><br/>🤖<br/><b>Investigate</b><br/><sub>Local AI analysis</sub></td>
 </tr>
 </table>
 
@@ -105,6 +112,7 @@ flowchart LR
 | 🎨 **Frontend** | ![Next.js](https://img.shields.io/badge/Next.js-000?style=flat-square&logo=nextdotjs) | **Vercel** | Dashboard and user interface |
 | ⚙️ **Backend** | ![Go](https://img.shields.io/badge/Go-00ADD8?style=flat-square&logo=go&logoColor=white) | **Render** | REST API and monitoring logic |
 | 🗄️ **Database** | ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white) | **Neon** | History and incident storage |
+| 🧠 **AI** | ![Ollama](https://img.shields.io/badge/Ollama-000?style=flat-square&logo=ollama) | **Local** | Incident investigation (Qwen 2.5) |
 | 🐳 **Containers** | ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white) | **Local** | Consistent development environment |
 | 🌿 **Version control** | ![Git](https://img.shields.io/badge/Git-F05032?style=flat-square&logo=git&logoColor=white) | **GitHub** | Source control and deployment |
 
@@ -113,7 +121,7 @@ flowchart LR
 ## 🚀 Quick Start
 
 > [!TIP]
-> **Prerequisites:** Go · Node.js · Docker Desktop · Git
+> **Prerequisites:** Go · Node.js · Docker Desktop · Git · [Ollama](https://ollama.com/) *(only for the AI feature)*
 
 ### 1️⃣ Clone
 
@@ -131,20 +139,21 @@ docker compose ps
 
 ### 3️⃣ Configure environment
 
+Create a `.env` file in the project root:
+
 ```env
-DATABASE_URL=postgres://user:password@localhost:5432/datavakt
+DATABASE_URL=postgres://datavakt:datavakt_dev_password@localhost:5432/datavakt
 PORT=8080
 ```
 
 > [!WARNING]
-> Never commit real credentials. Keep `.env` in `.gitignore` and use different secrets in production.
+> These are local development credentials only. Never commit `.env` and never reuse this password in production.
 
 ### 4️⃣ Run the backend
 
 ```bash
-cd backend
 go mod tidy
-go run ./cmd/api
+go run main.go
 ```
 
 ### 5️⃣ Run the frontend *(second terminal)*
@@ -155,12 +164,18 @@ npm install
 npm run dev
 ```
 
-### 6️⃣ Open the app
+### 6️⃣ Start the local AI *(optional)*
+
+```bash
+ollama run qwen2.5:1.5b
+```
+
+### 7️⃣ Open the app
 
 | Service | URL |
 |---|---|
 | 🖥️ Frontend | http://localhost:3000 |
-| ❤️ Health check | http://localhost:8080/health |
+| 🔌 Backend API | http://localhost:8080/api/sources |
 
 <br/>
 
@@ -168,26 +183,11 @@ npm run dev
 
 | Method | Endpoint | Description |
 |:---:|---|---|
-| ![GET](https://img.shields.io/badge/GET-22c55e?style=flat-square) | `/health` | Check backend availability |
 | ![GET](https://img.shields.io/badge/GET-22c55e?style=flat-square) | `/api/sources` | List monitored APIs |
 | ![POST](https://img.shields.io/badge/POST-3b82f6?style=flat-square) | `/api/sources` | Register a new API |
 | ![GET](https://img.shields.io/badge/GET-22c55e?style=flat-square) | `/api/incidents` | Retrieve incident history |
 | ![GET](https://img.shields.io/badge/GET-22c55e?style=flat-square) | `/api/history` | Retrieve monitoring history |
-
-<details>
-<summary><b>📘 Example: Health check</b></summary>
-
-```bash
-curl http://localhost:8080/health
-```
-
-```json
-{
-  "status": "DataVakt API is running"
-}
-```
-
-</details>
+| ![GET](https://img.shields.io/badge/GET-22c55e?style=flat-square) | `/api/investigate?id={id}` | Run local AI root-cause analysis |
 
 <details>
 <summary><b>📘 Example: Register an API</b></summary>
@@ -219,7 +219,7 @@ if port == "" {
 }
 
 addr := "0.0.0.0:" + port
-log.Fatal(http.ListenAndServe(addr, router))
+log.Fatal(http.ListenAndServe(addr, nil))
 ```
 
 </details>
@@ -227,41 +227,25 @@ log.Fatal(http.ListenAndServe(addr, router))
 <details>
 <summary><b>❄️ Cold starts and retries</b></summary>
 
-Free hosting suspends inactive services, so the first request can be slow or fail. The frontend handles this with request timeouts, retry logic, exponential backoff and clear loading and error states.
+Free hosting on Render suspends inactive services, so the first request can be slow or fail. The frontend handles this with request timeouts, retry logic and clear loading states.
 
 </details>
 
 <details>
-<summary><b>🌐 CORS</b></summary>
+<summary><b>🧠 Hybrid AI routing</b></summary>
 
-Frontend and backend run on different domains, so the Go API explicitly allows the frontend origin plus the required methods and headers.
-
-</details>
-
-<details>
-<summary><b>🔐 Environment configuration</b></summary>
-
-Secrets and service URLs live in environment variables, never in source code.
+The Next.js frontend checks `window.location.hostname` to see whether it runs locally or in the cloud. Locally, AI requests go to the Go backend and Ollama. In the cloud, the dashboard tells the user that AI analysis is a local-only feature.
 
 </details>
 
 <br/>
 
-## 🧪 Testing
+## 📸 Screenshots
 
-| Scenario | Expected behaviour |
-|---|---|
-| ✅ API returns `200` | Successful response recorded |
-| ❌ API returns `500` | Failure recorded |
-| ⏱️ API times out | Timeout detected |
-| 🧬 JSON field disappears | Schema difference detected |
-| 🔄 JSON field changes type | Validation identifies the change |
-| 💚 API recovers | Recovery recorded |
+<!-- Upload a screenshot to a docs/ folder in the repo, then replace this comment with: ![Dashboard](docs/dashboard.png) -->
 
-```bash
-cd backend
-go test ./...
-```
+<img width="1487" height="915" alt="image" src="https://github.com/user-attachments/assets/25e9aa9b-999c-4fb4-b446-f144e86ca938" />
+
 
 <br/>
 
@@ -269,11 +253,10 @@ go test ./...
 
 - [ ] 🔑 User authentication and private dashboards
 - [ ] 💬 Slack and Discord incident notifications
-- [ ] 🤖 Advanced anomaly detection
+- [ ] 🤖 Cloud-hosted AI option
 - [ ] ⏰ Configurable monitoring intervals
 - [ ] 🕓 JSON schema version history
 - [ ] 📄 Exportable monitoring reports
-- [ ] 🖥️ Desktop app with Tauri
 - [ ] 🔄 Automated testing and CI/CD
 
 <br/>
@@ -286,12 +269,10 @@ go test ./...
 
 [![GitHub](https://img.shields.io/badge/GitHub-zaid--kamran-181717?style=for-the-badge&logo=github)](https://github.com/zaid-kamran)
 
-*Built as a deep dive into backend engineering, Go concurrency, REST APIs, PostgreSQL, data validation, cloud deployment and full-stack development.*
+*Built as a deep dive into backend engineering, Go concurrency, REST APIs, PostgreSQL, local AI inference and cloud deployment.*
 
 <br/>
 
 ⭐ **If you like this project, give it a star!** ⭐
-
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:6366f1,100:0ea5e9&height=100&section=footer" alt="footer"/>
 
 </div>
