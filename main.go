@@ -723,7 +723,47 @@ func main() {
 			getIncidentsHandler(w, r)
 		}
 	})
+	http.HandleFunc("/api/ai-systems", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			createAISystemHandler(w, r)
+		} else if r.Method == http.MethodGet {
+			listAISystemsHandler(w, r)
+		} else if r.Method == http.MethodOptions {
+			enableCORS(w)
+			return
+		} else {
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		}
+	})
+	http.HandleFunc("/api/ai-systems/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			getAISystemHandler(w, r)
+		} else if r.Method == http.MethodPut {
+			updateAISystemHandler(w, r)
+		} else if r.Method == http.MethodOptions {
+			enableCORS(w)
+			return
+		} else {
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		}
+	})
+	http.HandleFunc("/api/security-incidents", listSecurityIncidentsHandler)
+	http.HandleFunc("/api/security-incidents/", func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/resolve") && r.Method == http.MethodPost {
+			resolveSecurityIncidentHandler(w, r)
+		} else if r.Method == http.MethodGet {
+			getSecurityIncidentHandler(w, r)
+		} else {
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		}
+	})
+
 	http.HandleFunc("/api/incidents", getIncidentsHandler)
+	http.HandleFunc("/api/incidents-all", listIncidentsAllHandler)
+	http.HandleFunc("/v1/chat/completions", chatCompletionsHandler)
+	http.HandleFunc("/api/agents", createAgentHandler)
+	http.HandleFunc("/api/agents/", addAgentToolHandler)
+	http.HandleFunc("/api/agent-call", agentCallHandler)
 	http.HandleFunc("/api/history", getHistoryHandler)
 	http.HandleFunc("/api/investigate", investigateHandler)
 	http.HandleFunc("/api/testcases", func(w http.ResponseWriter, r *http.Request) {
