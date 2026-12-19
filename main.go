@@ -757,6 +757,16 @@ func main() {
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		}
 	})
+	http.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
+		enableCORS(w)
+		status := "ok"
+		if err := db.Ping(r.Context()); err != nil {
+			status = "db_error"
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		fmt.Fprintf(w, `{"status":"%s","service":"norguard-api","version":"0.1.0-mvp"}`, status)
+	})
 
 	http.HandleFunc("/api/incidents", getIncidentsHandler)
 	http.HandleFunc("/api/incidents-all", listIncidentsAllHandler)
