@@ -1,3 +1,20 @@
+# Go build output
+*.exe
+datavakt.exe
+
+# Environment
 .env
+backend/.env
+frontend/.env.local
+
+# Node
 frontend/node_modules
 frontend/.next
+
+# Python
+__pycache__/
+*.pyc
+
+# OS
+.DS_Store
+Thumbs.db
