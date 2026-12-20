@@ -13,6 +13,7 @@ export interface IncidentAll {
   first_seen_at: string;
   last_seen_at: string;
   resolved_at?: string | null;
+  policy_action?: string;
 }
 
 export interface AISystem {
@@ -24,9 +25,11 @@ export interface AISystem {
   owner?: string;
 }
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ||
-  "http://localhost:8080";
+export const API_BASE = (
+  process.env.NEXT_PUBLIC_API_BASE_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  "http://localhost:8080"
+).replace(/\/$/, "");
 
 export async function norguardFetch<T>(
   path: string,

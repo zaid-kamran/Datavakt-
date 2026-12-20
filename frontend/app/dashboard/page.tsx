@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import DataPage from "../../components/DataPage";
 import { api, type AISystem, type IncidentAll } from "../../lib/norguard-api";
 
 export default function DashboardPage() {
@@ -38,6 +37,9 @@ export default function DashboardPage() {
 
   const activeIncidents = incidents.filter((i) => i.status !== "resolved").length;
   const policyViolations = incidents.filter((i) => i.kind === "security").length;
+  const blockedRequests = incidents.filter(
+    (i) => i.kind === "security" && i.policy_action === "block"
+  ).length;
 
   return (
     <main className="min-h-screen bg-slate-950 text-slate-100 p-6 md:p-10">
@@ -63,11 +65,11 @@ export default function DashboardPage() {
 
         {error && (
           <div className="rounded-lg border border-red-500/40 bg-red-950/50 px-4 py-3 text-sm text-red-200">
-            {error} — verify <code className="font-mono">NEXT_PUBLIC_API_BASE_URL</code> and redeploy if needed.
+            {error}. Check the API address setting in Vercel and redeploy if needed.
           </div>
         )}
 
-        <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
             <div className="text-sm text-slate-400">Registered AI Systems</div>
             <div className="mt-2 text-3xl font-semibold tabular-nums">
@@ -84,6 +86,12 @@ export default function DashboardPage() {
             <div className="text-sm text-slate-400">Security Policy Violations</div>
             <div className="mt-2 text-3xl font-semibold tabular-nums text-rose-300">
               {loading ? "—" : policyViolations}
+            </div>
+          </div>
+          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
+            <div className="text-sm text-slate-400">Blocked Requests</div>
+            <div className="mt-2 text-3xl font-semibold tabular-nums text-orange-300">
+              {loading ? "—" : blockedRequests}
             </div>
           </div>
         </section>
