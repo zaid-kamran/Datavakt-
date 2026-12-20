@@ -70,8 +70,32 @@ type ValidationResult struct {
 // --- CORS Helper ---
 func enableCORS(w http.ResponseWriter) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Organisation-Id")
+}
+
+func handleCORS(w http.ResponseWriter, r *http.Request) bool {
+	allowedOrigins := map[string]bool{
+		"https://datavakt-zbip.vercel.app": true,
+		"http://localhost:3000":            true,
+	}
+
+	origin := r.Header.Get("Origin")
+	if allowedOrigins[origin] {
+		w.Header().Set("Access-Control-Allow-Origin", origin)
+		w.Header().Set("Vary", "Origin")
+	} else {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+	}
+
+	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Organisation-Id")
+
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(http.StatusNoContent)
+		return true
+	}
+	return false
 }
 
 // --- Handlers ---
@@ -789,10 +813,17 @@ func main() {
 		}
 	})
 
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if handleCORS(w, r) {
+			return
+		}
+		http.DefaultServeMux.ServeHTTP(w, r)
+	})
+
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"
 	}
 	fmt.Printf("🚀 Server starting on port %s\n", port)
-	http.ListenAndServe("0.0.0.0:"+port, nil)
+	http.ListenAndServe("0.0.0.0:"+port, handler)
 }
