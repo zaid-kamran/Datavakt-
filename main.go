@@ -791,11 +791,38 @@ func main() {
 		w.WriteHeader(http.StatusOK)
 		fmt.Fprintf(w, `{"status":"%s","service":"norguard-api","version":"0.1.0-mvp"}`, status)
 	})
+	http.HandleFunc("/api/policies", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			createPolicyHandler(w, r)
+		} else if r.Method == http.MethodGet {
+			listPoliciesHandler(w, r)
+		} else if r.Method == http.MethodOptions {
+			enableCORS(w)
+			return
+		} else {
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		}
+	})
+	http.HandleFunc("/api/agents", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			createAgentHandler(w, r)
+		} else if r.Method == http.MethodGet {
+			listAgentsHandler(w, r)
+		} else if r.Method == http.MethodOptions {
+			enableCORS(w)
+			return
+		} else {
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		}
+	})
+
+	http.HandleFunc("/api/agents-list", listAgentsHandler) // ← separate path — not to clash with POST /api/agents
+	http.HandleFunc("/api/evaluations", getEvaluationsHandler)
 
 	http.HandleFunc("/api/incidents", getIncidentsHandler)
 	http.HandleFunc("/api/incidents-all", listIncidentsAllHandler)
 	http.HandleFunc("/v1/chat/completions", chatCompletionsHandler)
-	http.HandleFunc("/api/agents", createAgentHandler)
+
 	http.HandleFunc("/api/agents/", addAgentToolHandler)
 	http.HandleFunc("/api/agent-call", agentCallHandler)
 	http.HandleFunc("/api/history", getHistoryHandler)
