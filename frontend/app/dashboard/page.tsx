@@ -8,42 +8,84 @@ export default function DashboardPage() {
   const [orgId] = useState("1");
   const [systems, setSystems] = useState<AISystem[]>([]);
   const [incidents, setIncidents] = useState<IncidentAll[]>([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError(null);
+
     Promise.all([api.listAISystems(orgId), api.listIncidentsAll(orgId)])
       .then(([sys, inc]) => {
+        if (!active) return;
         setSystems(sys);
         setIncidents(inc);
       })
-      .catch((err) => setError(err instanceof Error ? err.message : "Failed to load"));
+      .catch((err) => {
+        if (!active) return;
+        setError(err instanceof Error ? err.message : "Failed to load");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [orgId]);
 
   const activeIncidents = incidents.filter((i) => i.status !== "resolved").length;
   const policyViolations = incidents.filter((i) => i.kind === "security").length;
 
   return (
-    <main className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">NORGUARD AI Dashboard</h1>
-        <Link className="underline text-sm" href="/incidents">
-          View all incidents
-        </Link>
-      </div>
-      {error && <p className="text-red-600">{error}</p>}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="border p-4">
-          <div className="text-sm text-gray-500">Registered AI Systems</div>
-          <div className="text-2xl font-semibold">{systems.length}</div>
-        </div>
-        <div className="border p-4">
-          <div className="text-sm text-gray-500">Active Incidents</div>
-          <div className="text-2xl font-semibold">{activeIncidents}</div>
-        </div>
-        <div className="border p-4">
-          <div className="text-sm text-gray-500">Security Policy Violations</div>
-          <div className="text-2xl font-semibold">{policyViolations}</div>
-        </div>
+    <main className="min-h-screen bg-slate-950 text-slate-100 p-6 md:p-10">
+      <div className="max-w-6xl mx-auto space-y-8">
+        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
+          <div>
+            <p className="text-xs uppercase tracking-widest text-emerald-400">
+              NORGUARD AI · Org #{orgId}
+            </p>
+            <h1 className="text-2xl md:text-3xl font-semibold tracking-tight">
+              AI Security &amp; Governance Dashboard
+            </h1>
+          </div>
+          <nav className="flex flex-wrap items-center gap-4 text-sm text-slate-300">
+            <Link className="hover:text-white" href="/ai-systems">AI Systems</Link>
+            <Link className="hover:text-white" href="/incidents">Incidents</Link>
+            <Link className="hover:text-white" href="/security">Security</Link>
+            <Link className="hover:text-white" href="/policies">Policies</Link>
+            <Link className="hover:text-white" href="/agents">Agents</Link>
+            <Link className="hover:text-white" href="/evaluations">Evaluations</Link>
+          </nav>
+        </header>
+
+        {error && (
+          <div className="rounded-lg border border-red-500/40 bg-red-950/50 px-4 py-3 text-sm text-red-200">
+            {error} — verify <code className="font-mono">NEXT_PUBLIC_API_BASE_URL</code> and redeploy if needed.
+          </div>
+        )}
+
+        <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
+            <div className="text-sm text-slate-400">Registered AI Systems</div>
+            <div className="mt-2 text-3xl font-semibold tabular-nums">
+              {loading ? "—" : systems.length}
+            </div>
+          </div>
+          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
+            <div className="text-sm text-slate-400">Active Incidents</div>
+            <div className="mt-2 text-3xl font-semibold tabular-nums text-amber-300">
+              {loading ? "—" : activeIncidents}
+            </div>
+          </div>
+          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
+            <div className="text-sm text-slate-400">Security Policy Violations</div>
+            <div className="mt-2 text-3xl font-semibold tabular-nums text-rose-300">
+              {loading ? "—" : policyViolations}
+            </div>
+          </div>
+        </section>
       </div>
     </main>
   );
