@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import DataPage from "../../components/DataPage";
 import { api, type AISystem, type IncidentAll } from "../../lib/norguard-api";
 
 export default function DashboardPage() {

@@ -1,5 +1,5 @@
 ﻿"use client";
-
+import DataPage from "../../components/DataPage";
 import { useEffect, useMemo, useState } from "react";
 import { api, type IncidentAll } from "../../lib/norguard-api";
 
