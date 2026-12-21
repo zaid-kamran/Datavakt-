@@ -66,6 +66,7 @@ export default function DashboardPage() {
             <Link className="text-slate-300 hover:text-white transition-colors" href="/policies">Policies</Link>
             <Link className="text-slate-300 hover:text-white transition-colors" href="/agents">Agents</Link>
             <Link className="text-slate-300 hover:text-white transition-colors" href="/evaluations">Evaluations</Link>
+            <Link className="text-slate-300 hover:text-white transition-colors" href="/external-apis">External APIs</Link>
           </nav>
         </header>
 

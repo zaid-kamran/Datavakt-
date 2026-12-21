@@ -815,6 +815,18 @@ func main() {
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		}
 	})
+	http.HandleFunc("/api/external-apis", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			listExternalAPIsHandler(w, r)
+			return
+		}
+		if r.Method == http.MethodPost {
+			createExternalAPIHandler(w, r)
+			return
+		}
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+	})
+	http.HandleFunc("/api/external-apis/", checkExternalAPIHandler)
 
 	http.HandleFunc("/api/agents-list", listAgentsHandler) // ← separate path — not to clash with POST /api/agents
 	http.HandleFunc("/api/evaluations", getEvaluationsHandler)

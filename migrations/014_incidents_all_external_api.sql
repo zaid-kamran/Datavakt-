@@ -29,4 +29,21 @@ CREATE OR REPLACE VIEW incidents_all AS
     last_seen_at,
     resolved_at,
     policy_action
-  FROM security_incidents;
+  FROM security_incidents
+  UNION ALL
+  SELECT
+    'external_api'::text,
+    id,
+    organisation_id,
+    'external_api_' || COALESCE(status_code::text, 'error'),
+    'external_api_check',
+    COALESCE(error, 'External API check failed'),
+    CASE WHEN ok THEN 'resolved' ELSE 'open' END,
+    NULL::jsonb,
+    1,
+    checked_at,
+    checked_at,
+    CASE WHEN ok THEN checked_at ELSE NULL END,
+    CASE WHEN ok THEN 'allow' ELSE 'block' END
+  FROM external_api_checks
+  WHERE NOT ok;
