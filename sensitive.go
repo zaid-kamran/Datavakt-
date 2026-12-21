@@ -20,12 +20,9 @@ var (
 	phoneRe = regexp.MustCompile(`(\+47\s?)?\d{8,9}`)
 )
 
-// mod11Valid — Norwegian fødselsnummer mod-11 checksum.
-// First 10 digits → check digit 1 (the 10th digit, index 9)
-// First 11 digits → check digit 2 (the 11th digit, index 10)
-// Weights: k1: 3 7 6 1 8 9 4 5 2 1
-//
-//	k2: 5 4 3 2 7 6 5 4 3 2 1
+// mod11Valid checks the Norwegian fødselsnummer mod-11 control digits.
+// Control digit 1 (index 9) is computed from the first 9 digits.
+// Control digit 2 (index 10) is computed from the first 10 digits.
 func mod11Valid(digits string) bool {
 	if len(digits) != 11 {
 		return false
@@ -38,9 +35,10 @@ func mod11Valid(digits string) bool {
 		d[i] = int(digits[i] - '0')
 	}
 
-	w1 := []int{3, 7, 6, 1, 8, 9, 4, 5, 2, 1}
+	// Control digit 1: first 9 digits
+	w1 := []int{3, 7, 6, 1, 8, 9, 4, 5, 2}
 	s1 := 0
-	for i := 0; i < 10; i++ {
+	for i := 0; i < 9; i++ {
 		s1 += d[i] * w1[i]
 	}
 	k1 := 11 - (s1 % 11)
@@ -51,9 +49,10 @@ func mod11Valid(digits string) bool {
 		return false
 	}
 
-	w2 := []int{5, 4, 3, 2, 7, 6, 5, 4, 3, 2, 1}
+	// Control digit 2: first 10 digits
+	w2 := []int{5, 4, 3, 2, 7, 6, 5, 4, 3, 2}
 	s2 := 0
-	for i := 0; i < 11; i++ {
+	for i := 0; i < 10; i++ {
 		s2 += d[i] * w2[i]
 	}
 	k2 := 11 - (s2 % 11)
@@ -90,7 +89,6 @@ func DetectSensitive(prompt string) []SensitiveMatch {
 
 	// Emails
 	for _, m := range emailRe.FindAllStringIndex(prompt, -1) {
-		// skip if inside a fødselsnummer range
 		if overlaps(m[0], m[1], matches) {
 			continue
 		}
