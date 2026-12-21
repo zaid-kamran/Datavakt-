@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api, type AISystem, type IncidentAll } from "../../lib/norguard-api";
+import { api, type AISystem, type IncidentAll, type AgentAction } from "../../lib/norguard-api";
 
 export default function DashboardPage() {
   const [orgId] = useState("1");
   const [systems, setSystems] = useState<AISystem[]>([]);
   const [incidents, setIncidents] = useState<IncidentAll[]>([]);
+  const [actions, setActions] = useState<AgentAction[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -16,11 +17,16 @@ export default function DashboardPage() {
     setLoading(true);
     setError(null);
 
-    Promise.all([api.listAISystems(orgId), api.listIncidentsAll(orgId)])
-      .then(([sys, inc]) => {
+    Promise.all([
+      api.listAISystems(orgId),
+      api.listIncidentsAll(orgId),
+      api.listAgentActions(orgId),
+    ])
+      .then(([sys, inc, act]) => {
         if (!active) return;
         setSystems(sys);
         setIncidents(inc);
+        setActions(act);
       })
       .catch((err) => {
         if (!active) return;
@@ -53,13 +59,13 @@ export default function DashboardPage() {
               AI Security &amp; Governance Dashboard
             </h1>
           </div>
-          <nav className="flex flex-wrap items-center gap-4 text-sm text-slate-300">
-            <Link className="hover:text-white" href="/ai-systems">AI Systems</Link>
-            <Link className="hover:text-white" href="/incidents">Incidents</Link>
-            <Link className="hover:text-white" href="/security">Security</Link>
-            <Link className="hover:text-white" href="/policies">Policies</Link>
-            <Link className="hover:text-white" href="/agents">Agents</Link>
-            <Link className="hover:text-white" href="/evaluations">Evaluations</Link>
+          <nav className="flex flex-wrap items-center gap-4 text-sm">
+            <Link className="text-slate-300 hover:text-white transition-colors" href="/ai-systems">AI Systems</Link>
+            <Link className="text-slate-300 hover:text-white transition-colors" href="/incidents">Incidents</Link>
+            <Link className="text-slate-300 hover:text-white transition-colors" href="/security">Security</Link>
+            <Link className="text-slate-300 hover:text-white transition-colors" href="/policies">Policies</Link>
+            <Link className="text-slate-300 hover:text-white transition-colors" href="/agents">Agents</Link>
+            <Link className="text-slate-300 hover:text-white transition-colors" href="/evaluations">Evaluations</Link>
           </nav>
         </header>
 
@@ -94,6 +100,40 @@ export default function DashboardPage() {
               {loading ? "—" : blockedRequests}
             </div>
           </div>
+        </section>
+
+        <section className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
+          <h2 className="text-sm font-medium text-slate-300 mb-3">Recent Agent Actions</h2>
+          {loading && <p className="text-sm text-slate-400">Loading...</p>}
+          {!loading && actions.length === 0 && (
+            <p className="text-sm text-slate-400">No agent actions recorded yet.</p>
+          )}
+          {actions.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-slate-400 border-b border-slate-800">
+                    <th className="py-2 pr-4 font-medium">Status</th>
+                    <th className="py-2 pr-4 font-medium">Action</th>
+                    <th className="py-2 pr-4 font-medium">Reason</th>
+                    <th className="py-2 font-medium">When</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {actions.map((a) => (
+                    <tr key={a.id} className="border-b border-slate-800/60">
+                      <td className="py-2 pr-4">{a.status}</td>
+                      <td className="py-2 pr-4">{a.policy_action || "—"}</td>
+                      <td className="py-2 pr-4">{a.policy_reason || "—"}</td>
+                      <td className="py-2 text-slate-400">
+                        {new Date(a.created_at).toLocaleString()}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
       </div>
     </main>
