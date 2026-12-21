@@ -25,6 +25,16 @@ export interface AISystem {
   owner?: string;
 }
 
+export interface AgentAction {
+  id: number;
+  ai_system_id?: number;
+  ai_system_name?: string;
+  status: string;
+  policy_action?: string;
+  policy_reason?: string;
+  created_at: string;
+}
+
 export const API_BASE = (
   process.env.NEXT_PUBLIC_API_BASE_URL ||
   process.env.NEXT_PUBLIC_API_URL ||
@@ -64,4 +74,6 @@ export const api = {
       orgId,
       { method: "POST" }
     ),
+  listAgentActions: (orgId = "1") =>
+    norguardFetch<AgentAction[]>("/api/agent-actions", orgId),
 };
