@@ -18,3 +18,13 @@ __pycache__/
 # OS
 .DS_Store
 Thumbs.db
+
+# Python extras
+.venv/
+.pytest_cache/
+
+# Go backup files
+*.exe~
+
+# keep the example env file in Git
+!.env.example
