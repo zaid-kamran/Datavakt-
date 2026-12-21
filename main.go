@@ -820,6 +820,7 @@ func main() {
 	http.HandleFunc("/api/evaluations", getEvaluationsHandler)
 
 	http.HandleFunc("/api/incidents", getIncidentsHandler)
+	http.HandleFunc("/api/agent-actions", listAgentActionsHandler)
 	http.HandleFunc("/api/incidents-all", listIncidentsAllHandler)
 	http.HandleFunc("/v1/chat/completions", chatCompletionsHandler)
 
