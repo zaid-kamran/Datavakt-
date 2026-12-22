@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -87,6 +89,64 @@ func main() {
 			"status":  status,
 			"service": "norguard-api",
 			"version": "0.1.0-mvp",
+		})
+	})
+	mux.HandleFunc("GET /v1/policies", func(w http.ResponseWriter, r *http.Request) {
+		orgID := 1
+		if raw := strings.TrimSpace(r.Header.Get("X-Organisation-Id")); raw != "" {
+			parsed, err := strconv.Atoi(raw)
+			if err != nil || parsed <= 0 {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusBadRequest)
+				_ = json.NewEncoder(w).Encode(map[string]string{"error": "invalid X-Organisation-Id"})
+				return
+			}
+			orgID = parsed
+		}
+
+		rows, err := db.Query(r.Context(), `
+			SELECT id, organisation_id, name, rule_type, rule_config, enabled
+			FROM policies
+			WHERE organisation_id = $1
+			ORDER BY id ASC`, orgID)
+		if err != nil {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusInternalServerError)
+			_ = json.NewEncoder(w).Encode(map[string]string{"error": "failed to query policies"})
+			return
+		}
+		defer rows.Close()
+
+		type policyDTO struct {
+			ID             int64           `json:"id"`
+			OrganisationID int             `json:"organisation_id"`
+			Name           string          `json:"name"`
+			RuleType       string          `json:"rule_type"`
+			RuleConfig     json.RawMessage `json:"rule_config"`
+			Enabled        bool            `json:"enabled"`
+		}
+
+		items := make([]policyDTO, 0)
+		for rows.Next() {
+			var p policyDTO
+			if err := rows.Scan(&p.ID, &p.OrganisationID, &p.Name, &p.RuleType, &p.RuleConfig, &p.Enabled); err != nil {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusInternalServerError)
+				_ = json.NewEncoder(w).Encode(map[string]string{"error": "failed to scan policy"})
+				return
+			}
+			items = append(items, p)
+		}
+		if err := rows.Err(); err != nil {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusInternalServerError)
+			_ = json.NewEncoder(w).Encode(map[string]string{"error": "policy rows error"})
+			return
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"policies": items,
 		})
 	})
 	mux.HandleFunc("POST /v1/chat/completions", chatCompletionsHandler)
