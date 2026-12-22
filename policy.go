@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 )
 
 type PolicyAction string
@@ -40,7 +41,7 @@ type sensitiveDataConfig struct {
 }
 
 // PolicyEngine is the interface the gateway calls. Two implementations can
-// exist: DefaultPolicyEngine (below) and — later — an OPA/Rego engine.
+// exist: DefaultPolicyEngine (below) and â€” later â€” an OPA/Rego engine.
 // The gateway doesn't care which one is plugged in.
 type PolicyEngine interface {
 	Evaluate(ctx context.Context, req PolicyRequest) PolicyDecision
@@ -49,7 +50,7 @@ type PolicyEngine interface {
 type DefaultPolicyEngine struct{}
 
 // Evaluate runs the deterministic policy rules in order of severity.
-// The order matters — first match wins.
+// The order matters â€” first match wins.
 //
 //  1. Missing auth header      -> block
 //  2. Unknown AI system        -> block
@@ -58,7 +59,7 @@ type DefaultPolicyEngine struct{}
 //  5. Sensitive data detected   -> redact or block
 //  6. Otherwise                 -> allow
 func (e *DefaultPolicyEngine) Evaluate(ctx context.Context, req PolicyRequest) PolicyDecision {
-	// Rule 1 — the caller must identify itself
+	// Rule 1 â€” the caller must identify itself
 	if !req.HasAuthHeader {
 		return PolicyDecision{
 			Action: ActionBlock,
@@ -67,7 +68,12 @@ func (e *DefaultPolicyEngine) Evaluate(ctx context.Context, req PolicyRequest) P
 		}
 	}
 
-	// Rule 2 — the AI system must be registered for this organisation
+	// Rule 1b: an empty prompt has nothing to check, so it is blocked
+	if strings.TrimSpace(req.Prompt) == "" {
+		return PolicyDecision{Action: ActionBlock, Rule: "empty_prompt", Reason: "prompt is empty"}
+	}
+
+	// Rule 2 â€” the AI system must be registered for this organisation
 	var exists bool
 	err := db.QueryRow(ctx,
 		`SELECT EXISTS(SELECT 1 FROM ai_systems WHERE id = $1 AND organisation_id = $2)`,
@@ -87,7 +93,7 @@ func (e *DefaultPolicyEngine) Evaluate(ctx context.Context, req PolicyRequest) P
 		}
 	}
 
-	// Rule 3 — an org-level policy can disable the system
+	// Rule 3 â€” an org-level policy can disable the system
 	var disabledID int64
 	err = db.QueryRow(ctx, `
 		SELECT id FROM policies
@@ -106,7 +112,7 @@ func (e *DefaultPolicyEngine) Evaluate(ctx context.Context, req PolicyRequest) P
 		}
 	}
 
-	// Rule 4 — rate limit: count requests in the last 60 seconds
+	// Rule 4 â€” rate limit: count requests in the last 60 seconds
 	limitPerMin := 60
 	var rlID int64
 	var rlConfig []byte
@@ -144,7 +150,7 @@ func (e *DefaultPolicyEngine) Evaluate(ctx context.Context, req PolicyRequest) P
 		return d
 	}
 
-	// Rule 5 — sensitive data: email / phone / fødselsnummer in the prompt
+	// Rule 5 â€” sensitive data: email / phone / fÃ¸dselsnummer in the prompt
 	if matches := DetectSensitive(req.Prompt); len(matches) > 0 {
 		var sensID int64
 		var sensConfig []byte
@@ -184,7 +190,7 @@ func (e *DefaultPolicyEngine) Evaluate(ctx context.Context, req PolicyRequest) P
 		}
 	}
 
-	// No rule fired — allow
+	// No rule fired â€” allow
 	return PolicyDecision{
 		Action: ActionAllow,
 		Rule:   "default_allow",

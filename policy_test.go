@@ -32,6 +32,19 @@ func TestMissingAuthBlockedEvenWithSensitiveData(t *testing.T) {
 	}
 }
 
+func TestEmptyPromptIsBlocked(t *testing.T) {
+	e := &DefaultPolicyEngine{}
+	d := e.Evaluate(context.Background(), PolicyRequest{
+		OrganisationID: 1,
+		AISystemID:     1,
+		Prompt:         "   ",
+		HasAuthHeader:  true,
+	})
+	if d.Action != ActionBlock || d.Rule != "empty_prompt" {
+		t.Fatalf("expected block/empty_prompt, got %+v", d)
+	}
+}
+
 func TestSensitiveDataConfig_ActionAndPerKindOverride(t *testing.T) {
 	tests := []struct {
 		name    string
