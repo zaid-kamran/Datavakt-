@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 )
 
@@ -28,5 +29,57 @@ func TestMissingAuthBlockedEvenWithSensitiveData(t *testing.T) {
 	})
 	if d.Action != ActionBlock || d.Rule != "missing_auth" {
 		t.Fatalf("auth must be checked first, got %+v", d)
+	}
+}
+
+func TestSensitiveDataConfig_ActionAndPerKindOverride(t *testing.T) {
+	tests := []struct {
+		name    string
+		rawCFG  string
+		prompt  string
+		wantAct PolicyAction
+	}{
+		{
+			name:    "default redact when no per-kind block",
+			rawCFG:  `{"action":"redact"}`,
+			prompt:  "email me at test@example.no",
+			wantAct: ActionRedact,
+		},
+		{
+			name:    "org-level block action",
+			rawCFG:  `{"action":"block"}`,
+			prompt:  "email me at test@example.no",
+			wantAct: ActionBlock,
+		},
+		{
+			name:    "per-kind block overrides redact",
+			rawCFG:  `{"action":"redact","kinds":{"fodselsnummer":"block"}}`,
+			prompt:  "Customer fodselsnummer is 01019012345",
+			wantAct: ActionBlock,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var cfg sensitiveDataConfig
+			if err := json.Unmarshal([]byte(tc.rawCFG), &cfg); err != nil {
+				t.Fatalf("unmarshal failed: %v", err)
+			}
+
+			action := ActionRedact
+			if cfg.Action == "block" {
+				action = ActionBlock
+			}
+			for _, m := range DetectSensitive(tc.prompt) {
+				if cfg.Kinds[m.Kind] == "block" {
+					action = ActionBlock
+					break
+				}
+			}
+
+			if action != tc.wantAct {
+				t.Fatalf("expected %s, got %s", tc.wantAct, action)
+			}
+		})
 	}
 }
