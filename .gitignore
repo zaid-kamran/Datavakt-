@@ -1,5 +1,6 @@
 # Go build output
 *.exe
+*.test
 datavakt.exe
 
 # Environment
@@ -8,7 +9,7 @@ backend/.env
 frontend/.env.local
 
 # Node
-frontend/node_modules
+**/node_modules/
 frontend/.next
 
 # Python
