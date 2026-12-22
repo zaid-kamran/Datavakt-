@@ -2,9 +2,8 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
-	"strings"
-	"time"
 )
 
 type PolicyAction string
@@ -29,6 +28,15 @@ type PolicyDecision struct {
 	Reason   string       `json:"reason"`
 	Rule     string       `json:"rule"`
 	PolicyID *int64       `json:"policy_id,omitempty"`
+}
+
+type rateLimitConfig struct {
+	PerMinute int `json:"per_minute"`
+}
+
+type sensitiveDataConfig struct {
+	Action string            `json:"action"`
+	Kinds  map[string]string `json:"kinds"`
 }
 
 // PolicyEngine is the interface the gateway calls. Two implementations can
@@ -80,9 +88,6 @@ func (e *DefaultPolicyEngine) Evaluate(ctx context.Context, req PolicyRequest) P
 	}
 
 	// Rule 3 — an org-level policy can disable the system
-	// The policies table is intentionally flexible — rule_type is a text
-	// identifier and rule_config is JSONB. Here we look for a "system_disabled"
-	// policy that targets this AI system.
 	var disabledID int64
 	err = db.QueryRow(ctx, `
 		SELECT id FROM policies
@@ -102,8 +107,6 @@ func (e *DefaultPolicyEngine) Evaluate(ctx context.Context, req PolicyRequest) P
 	}
 
 	// Rule 4 — rate limit: count requests in the last 60 seconds
-	// Default: 60 requests per organisation per minute. An organisation
-	// policy "rate_limit" may override this with rule_config->>'per_minute'.
 	limitPerMin := 60
 	var rlID int64
 	var rlConfig []byte
@@ -115,29 +118,9 @@ func (e *DefaultPolicyEngine) Evaluate(ctx context.Context, req PolicyRequest) P
 		  AND rule_type = 'rate_limit'
 		LIMIT 1`, req.OrganisationID).Scan(&rlID, &rlConfig)
 	if err == nil {
-		// try to read per_minute from config JSON
-		cfg := string(rlConfig)
-		if idx := strings.Index(cfg, `"per_minute"`); idx >= 0 {
-			rest := cfg[idx:]
-			// tiny scan: find the colon then the number
-			colon := strings.Index(rest, ":")
-			if colon >= 0 {
-				numStart := colon + 1
-				for numStart < len(rest) && (rest[numStart] == ' ' || rest[numStart] == '\t') {
-					numStart++
-				}
-				numEnd := numStart
-				for numEnd < len(rest) && rest[numEnd] >= '0' && rest[numEnd] <= '9' {
-					numEnd++
-				}
-				if numEnd > numStart {
-					var n int
-					fmt.Sscanf(rest[numStart:numEnd], "%d", &n)
-					if n > 0 {
-						limitPerMin = n
-					}
-				}
-			}
+		var cfg rateLimitConfig
+		if json.Unmarshal(rlConfig, &cfg) == nil && cfg.PerMinute > 0 {
+			limitPerMin = cfg.PerMinute
 		}
 	}
 
@@ -163,14 +146,14 @@ func (e *DefaultPolicyEngine) Evaluate(ctx context.Context, req PolicyRequest) P
 
 	// Rule 5 — sensitive data: email / phone / fødselsnummer in the prompt
 	if matches := DetectSensitive(req.Prompt); len(matches) > 0 {
-		var actionStr string
 		var sensID int64
+		var sensConfig []byte
 		err := db.QueryRow(ctx, `
-			SELECT id, COALESCE(rule_config->>'action', 'redact')
+			SELECT id, rule_config
 			FROM policies
 			WHERE organisation_id = $1 AND enabled = TRUE
 			  AND rule_type = 'sensitive_data'
-			LIMIT 1`, req.OrganisationID).Scan(&sensID, &actionStr)
+			LIMIT 1`, req.OrganisationID).Scan(&sensID, &sensConfig)
 
 		action := ActionRedact
 		ruleName := "sensitive_data_default"
@@ -178,10 +161,21 @@ func (e *DefaultPolicyEngine) Evaluate(ctx context.Context, req PolicyRequest) P
 		if err == nil {
 			ruleName = "sensitive_data"
 			policyID = &sensID
-			if actionStr == "block" {
-				action = ActionBlock
+
+			var cfg sensitiveDataConfig
+			if json.Unmarshal(sensConfig, &cfg) == nil {
+				if cfg.Action == "block" {
+					action = ActionBlock
+				}
+				for _, m := range matches {
+					if cfg.Kinds[m.Kind] == "block" {
+						action = ActionBlock
+						break
+					}
+				}
 			}
 		}
+
 		return PolicyDecision{
 			Action:   action,
 			Rule:     ruleName,
@@ -197,6 +191,3 @@ func (e *DefaultPolicyEngine) Evaluate(ctx context.Context, req PolicyRequest) P
 		Reason: "no policy blocked the request",
 	}
 }
-
-// unused, kept for future
-var _ = time.Now
