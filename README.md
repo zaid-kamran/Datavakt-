@@ -1,278 +1,169 @@
-<div align="center">
+﻿# NORGUARD
 
+A small security layer that checks an AI request before it reaches an AI model.
 
-<a href="https://github.com/zaid-kamran/Datavakt-">
-  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&pause=1200&color=6366F1&center=true&vCenter=true&width=700&lines=An+API+can+be+online+and+still+be+broken.;DataVakt+detects+the+difference.;Monitor+status.+Validate+data.+Catch+silent+failures." alt="Typing animation"/>
-</a>
+Employee writes a prompt → NORGUARD checks it → **ALLOW / WARN / BLOCK** → decision is saved → dashboard shows why.
 
-<br/>
+Example: `"My customer's fødselsnummer is 01019010046. Can you analyse this customer?"`
+NORGUARD finds the ID number, the rule says block, and the prompt never reaches the model.
+What gets saved is the redacted version, `[FODSELSNUMMER]`, never the real number.
 
-![Go](https://img.shields.io/badge/Go-00ADD8?style=for-the-badge&logo=go&logoColor=white)
-![Next.js](https://img.shields.io/badge/Next.js-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
-![Ollama](https://img.shields.io/badge/Ollama-000000?style=for-the-badge&logo=ollama&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
-![Vercel](https://img.shields.io/badge/Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)
-![Render](https://img.shields.io/badge/Render-46E3B7?style=for-the-badge&logo=render&logoColor=black)
+---
 
-![Status](https://img.shields.io/badge/status-active-success?style=flat-square)
-![Made in Norway](https://img.shields.io/badge/made%20in-Norway%20🇳🇴-ef4444?style=flat-square)
-![Last commit](https://img.shields.io/github/last-commit/zaid-kamran/Datavakt-?style=flat-square&color=6366f1)
-![Stars](https://img.shields.io/github/stars/zaid-kamran/Datavakt-?style=flat-square&color=eab308)
+## What it does
 
-[**🌐 Live Demo**](https://datavakt-zbip.vercel.app) &nbsp;•&nbsp; [**🚀 Quick Start**](#-quick-start) &nbsp;•&nbsp; [**🔌 API**](#-rest-api) &nbsp;•&nbsp; [**🗺️ Roadmap**](#%EF%B8%8F-roadmap)
+- Detects **fødselsnummer** using the real rules (a valid date and two modulus-11 control digits), not just "11 digits".
+- Detects **email addresses** and **confidentiality markers** ("konfidensielt", "fortrolig", etc.).
+- Decides **allow / warn / block** from a rule table stored in PostgreSQL. Worst action wins.
+- **Redacts** every finding before storage and before forwarding to a model.
+- Exposes an **OpenAI-compatible gateway** (`POST /v1/chat/completions`) that blocks prompts before they reach Ollama and forwards allowed ones with sensitive values replaced.
+- Shows a **dashboard** (Dashboard, Security, Policies, Incidents).
 
-</div>
+## What it does not do
 
-<br/>
+This is a security tool, so the limits matter:
 
-## 🎯 Why DataVakt?
+- It finds **known patterns only**. Names, addresses and free-text secrets are not detected.
+- It supports security work. **It does not guarantee GDPR compliance.**
+- It does **not defend against prompt injection**. That was FjordGuard's topic.
+- It is a **local first** prototype. No authentication, no multi-tenant isolation.
 
-> [!IMPORTANT]
-> **Uptime ≠ working.** An API can answer `200 OK` while the data inside is wrong, missing or outdated.
+---
 
-| | Traditional uptime monitor | 🛡️ **DataVakt** |
-|---|:---:|:---:|
-| Is the server responding? | ✅ | ✅ |
-| Measures response time | ✅ | ✅ |
-| Detects a **missing JSON field** | ❌ | ✅ |
-| Detects a **field type change** | ❌ | ✅ |
-| **AI root-cause analysis** | ❌ | ✅ |
-| Tracks incidents and recovery | ⚠️ | ✅ |
+## Design decisions (the "why")
 
-**Example of a silent failure:**
+| Decision | Why |
+|---|---|
+| Detection is plain Go code with no AI | Predictable and testable. You can prove why a request was blocked. |
+| Fødselsnummer uses the real validation rules | Any 11-digit number would cause false alarms. |
+| Rules are data (a table), not code | An administrator can change `email: warn` to `block` without a developer. |
+| Worst action wins | If one thing says block and another says warn, the result is block. |
+| No rule for a finding type means block | Default deny. If you forget a rule, the safe thing happens. |
+| We never store the original prompt | A security tool that stores fødselsnummer becomes the leak. |
+| Findings store type and position, never the value | Same reason. |
+| Redaction applies to the model, not just storage | Even allowed prompts reach the model with `[EMAIL]`, not the address. |
+| UTF-8 is validated before JSON decoding | Stage 5: invalid bytes must not become mojibake that slips past detection. |
 
-```diff
-  GET /api/products/1   →   200 OK
-  {
-    "id": 1,
--   "price": 99,
-+   "price": "99",          ← type changed, your app now breaks
--   "stock": 14             ← field disappeared
-  }
-```
+---
 
-DataVakt catches this. A normal uptime monitor shows **all green**.
+## The request path
 
-<br/>
+1. The frontend (or an app) sends the prompt to Go.
+2. Go receives it.
+3. `detect.Scan` finds sensitive data.
+4. `policy.Evaluate` makes the decision using rules from PostgreSQL.
+5. If the decision is `block`, nothing is forwarded.
+6. Go saves the redacted event in PostgreSQL.
+7. The frontend shows the decision and the reasons.
 
-## ✨ Features
+For the gateway path (`POST /v1/chat/completions`), steps 5–7 change slightly: on `allow`/`warn` the redacted prompt is forwarded to Ollama, and the model's answer is passed back; on `block` the server returns `403` with the reasons and never calls the model.
 
-| | Feature | What it does |
-|:---:|---|---|
-| 📡 | **Automated Monitoring** | Periodically checks every configured endpoint |
-| 🧬 | **Schema Change Detection** | Finds missing fields and type changes in JSON |
-| 🚨 | **Incident Management** | Tracks failures and records recovery |
-| 🤖 | **Local AI Investigator** | Analyzes incidents with an open-source LLM (Ollama), running fully on your own machine |
-| ⚡ | **Response Time Tracking** | Measures latency and stores performance history |
-| 📈 | **Monitoring History** | Makes reliability trends easy to investigate |
-| 🖥️ | **Dashboard** | One place to see monitored APIs and incidents |
+---
 
-> [!NOTE]
-> The AI Investigator runs **locally only**. On the live demo it is disabled and the dashboard shows a message instead. To try it, follow the [Quick Start](#-quick-start).
+## Layout
+datavakt/
+├── backend/ Go: detect, policy, store, api, gateway, cmd/*
+│ ├── cmd/check/ CLI: check one prompt
+│ ├── cmd/events/ CLI: list saved events and counts
+│ ├── cmd/rule/ CLI: change a rule
+│ ├── cmd/server/ The HTTP API + gateway
+│ └── internal/
+│ ├── detect/ Finds sensitive data (fødselsnummer, email, markers)
+│ ├── policy/ Turns findings into allow/warn/block
+│ ├── store/ The only code that talks to PostgreSQL
+│ └── api/ HTTP handlers and the Ollama gateway
+├── frontend/ Next.js dashboard
+│ └── app/ Dashboard, Security, Policies, Incidents
+├── docker-compose.yml PostgreSQL 17 on port 5435
+└── scripts/demo.ps1 End-to-end demo in one command
 
-<br/>
+text
 
-## 🏗️ Hybrid Architecture (Cloud + Local AI)
+---
 
-The cloud handles 24/7 monitoring and data storage. AI inference runs locally, which keeps hosting costs at zero and keeps your data private.
+## Run it locally
 
-```mermaid
-flowchart TD
-    A[🌍 External APIs] --> B[⚙️ Go Monitoring Engine]
-    B --> C[✅ Validation]
-    C --> D[🔎 Failure and Schema Detection]
-    D --> E[(🗄️ PostgreSQL / Neon)]
+Requirements: Go 1.22+, Node 20+, Docker Desktop, Ollama (for the gateway).
 
-    F[👤 User] --> G[🖥️ Next.js Dashboard / Vercel]
-    G <-->|REST API| H[🔌 Go Backend / Render]
-    H <--> E
+**1. Database**
 
-    G -.->|Local only| I[🧠 Ollama / Qwen 2.5]
-    I -.->|AI report| G
-```
-
-<table>
-<tr>
-<td align="center" width="16%"><b>1</b><br/>📥<br/><b>Collect</b><br/><sub>Send requests to APIs</sub></td>
-<td align="center" width="16%"><b>2</b><br/>⏱️<br/><b>Measure</b><br/><sub>Status and latency</sub></td>
-<td align="center" width="16%"><b>3</b><br/>✅<br/><b>Validate</b><br/><sub>Check JSON structure</sub></td>
-<td align="center" width="16%"><b>4</b><br/>🔎<br/><b>Detect</b><br/><sub>Failures and changes</sub></td>
-<td align="center" width="16%"><b>5</b><br/>💾<br/><b>Store</b><br/><sub>Save to PostgreSQL</sub></td>
-<td align="center" width="16%"><b>6</b><br/>🤖<br/><b>Investigate</b><br/><sub>Local AI analysis</sub></td>
-</tr>
-</table>
-
-<br/>
-
-## 🧰 Tech Stack
-
-| Layer | Technology | Hosted on | Responsibility |
-|---|---|---|---|
-| 🎨 **Frontend** | ![Next.js](https://img.shields.io/badge/Next.js-000?style=flat-square&logo=nextdotjs) | **Vercel** | Dashboard and user interface |
-| ⚙️ **Backend** | ![Go](https://img.shields.io/badge/Go-00ADD8?style=flat-square&logo=go&logoColor=white) | **Render** | REST API and monitoring logic |
-| 🗄️ **Database** | ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white) | **Neon** | History and incident storage |
-| 🧠 **AI** | ![Ollama](https://img.shields.io/badge/Ollama-000?style=flat-square&logo=ollama) | **Local** | Incident investigation (Qwen 2.5) |
-| 🐳 **Containers** | ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white) | **Local** | Consistent development environment |
-| 🌿 **Version control** | ![Git](https://img.shields.io/badge/Git-F05032?style=flat-square&logo=git&logoColor=white) | **GitHub** | Source control and deployment |
-
-<br/>
-
-## 🚀 Quick Start
-
-> [!TIP]
-> **Prerequisites:** Go · Node.js · Docker Desktop · Git · [Ollama](https://ollama.com/) *(only for the AI feature)*
-
-### 1️⃣ Clone
-
-```bash
-git clone https://github.com/zaid-kamran/Datavakt-.git
-cd Datavakt-
-```
-
-### 2️⃣ Start the database
-
-```bash
+```powershell
 docker compose up -d
-docker compose ps
-```
+docker compose ps          # wait for norguard-db to be (healthy)
+2. Backend API
 
-### 3️⃣ Configure environment
-
-Create a `.env` file in the project root:
-
-```env
-DATABASE_URL=postgres://datavakt:datavakt_dev_password@localhost:5432/datavakt
-PORT=8080
-```
-
-> [!WARNING]
-> These are local development credentials only. Never commit `.env` and never reuse this password in production.
-
-### 4️⃣ Run the backend
-
-```bash
+powershell
+cd backend
 go mod tidy
-go run main.go
-```
+$env:DATABASE_URL = "postgres://norguard:norguard_dev@localhost:5435/norguard?sslmode=disable"
+$env:NORGUARD_ADDR = ":8081"
+$env:OLLAMA_URL = "http://localhost:11434"
+$env:OLLAMA_MODEL = "qwen2.5:1.5b"
+go run ./cmd/server
+Port 8081 is used because the old datavakt-backend container holds 8080. Change NORGUARD_ADDR if you like.
 
-### 5️⃣ Run the frontend *(second terminal)*
+3. Frontend
 
-```bash
+In a second terminal:
+
+powershell
 cd frontend
 npm install
 npm run dev
-```
+Open http://localhost:3000. The dashboard calls the API at the URL in frontend/.env.local:
 
-### 6️⃣ Start the local AI *(optional)*
+text
+NEXT_PUBLIC_API_URL=http://localhost:8081
+Tests
+powershell
+cd backend
+$env:DATABASE_URL = "postgres://norguard:norguard_dev@localhost:5435/norguard?sslmode=disable"
+go test ./...
+The store and API tests create a temporary schema and drop it afterwards, so they never touch real data. Without DATABASE_URL they skip cleanly.
 
-```bash
-ollama run qwen2.5:1.5b
-```
+API
+Method    Path    Does
+GET    /health    Is the server and database up? (503 if the database is down)
+POST    /api/check    Takes {prompt}, returns decision, reasons and redacted prompt, saves the event
+GET    /api/events    Lists events. ?filter=incidents (or allow, warn, block), ?limit=N
+GET    /api/stats    Counts: total, allowed, warned, blocked
+GET    /api/policies    Reads the rules
+PUT    /api/policies    Changes one rule: {"finding_type":"email","action":"block"}
+POST    /v1/chat/completions    OpenAI-compatible gateway to Ollama. Blocked prompts get 403 with reasons
+Error behaviour
+Bad JSON, unknown fields, trailing data, invalid UTF-8, bodies over 100 KB → 400 with {"error":"..."}.
 
-### 7️⃣ Open the app
+Database down → /health returns 503, the other endpoints return 500 with a clear message. The server stays up and reconnects when the database returns.
 
-| Service | URL |
-|---|---|
-| 🖥️ Frontend | http://localhost:3000 |
-| 🔌 Backend API | http://localhost:8080/api/sources |
+Model down → the gateway returns 502 with the reason.
 
-<br/>
+Demo in five minutes
+Run the one-command demo from the repository root (the database and Ollama must be running):
 
-## 🔌 REST API
+powershell
+.\scripts\demo.ps1
+Or do it by hand:
 
-| Method | Endpoint | Description |
-|:---:|---|---|
-| ![GET](https://img.shields.io/badge/GET-22c55e?style=flat-square) | `/api/sources` | List monitored APIs |
-| ![POST](https://img.shields.io/badge/POST-3b82f6?style=flat-square) | `/api/sources` | Register a new API |
-| ![GET](https://img.shields.io/badge/GET-22c55e?style=flat-square) | `/api/incidents` | Retrieve incident history |
-| ![GET](https://img.shields.io/badge/GET-22c55e?style=flat-square) | `/api/history` | Retrieve monitoring history |
-| ![GET](https://img.shields.io/badge/GET-22c55e?style=flat-square) | `/api/investigate?id={id}` | Run local AI root-cause analysis |
+Security page (http://localhost:3000/security): paste the fødselsnummer prompt → BLOCK with two reasons and [FODSELSNUMMER].
 
-<details>
-<summary><b>📘 Example: Register an API</b></summary>
+Policies page: change email from warn to block, go back to Security and check Write to kari@example.no → now BLOCK. Set it back to warn.
 
-```bash
-curl -X POST http://localhost:8080/api/sources \
-  -H "Content-Type: application/json" \
-  -d '{"name": "GitHub API", "url": "https://api.github.com"}'
-```
+Incidents page: see only warned and blocked events, with reasons.
 
-</details>
+Gateway: POST /v1/chat/completions with the fødselsnummer prompt → 403, the model is never called. With an email-only prompt → 200 and the model's answer shows [EMAIL].
 
-<br/>
+Proof: docker exec -it norguard-db psql -U norguard -d norguard -c "SELECT COUNT(*) FROM events WHERE redacted_prompt LIKE '%01019010046%';" → 0.
 
-## ☁️ Production Engineering
+Deployment (future)
+The code is local first, but it is deployment-ready in shape:
 
-> [!NOTE]
-> Running in the cloud is very different from `localhost`. These are the real-world problems DataVakt is built around.
+Backend: Render / Fly / a small VM. It needs DATABASE_URL, NORGUARD_ADDR (or PORT), OLLAMA_URL, OLLAMA_MODEL.
 
-<details>
-<summary><b>🔌 Dynamic port binding</b></summary>
+Database: Render PostgreSQL or similar. Run the same schema (it is created automatically on startup).
 
-Cloud platforms assign the port at runtime, so the server reads `PORT` and listens on `0.0.0.0`:
+Frontend: Vercel. Set NEXT_PUBLIC_API_URL to the deployed backend URL.
 
-```go
-port := os.Getenv("PORT")
-if port == "" {
-    port = "8080"
-}
+Nothing in the code is hardcoded to localhost; all URLs come from environment variables.
 
-addr := "0.0.0.0:" + port
-log.Fatal(http.ListenAndServe(addr, nil))
-```
-
-</details>
-
-<details>
-<summary><b>❄️ Cold starts and retries</b></summary>
-
-Free hosting on Render suspends inactive services, so the first request can be slow or fail. The frontend handles this with request timeouts, retry logic and clear loading states.
-
-</details>
-
-<details>
-<summary><b>🧠 Hybrid AI routing</b></summary>
-
-The Next.js frontend checks `window.location.hostname` to see whether it runs locally or in the cloud. Locally, AI requests go to the Go backend and Ollama. In the cloud, the dashboard tells the user that AI analysis is a local-only feature.
-
-</details>
-
-<br/>
-
-## 📸 Screenshots
-
-<!-- Upload a screenshot to a docs/ folder in the repo, then replace this comment with: ![Dashboard](docs/dashboard.png) -->
-
-<img width="1487" height="915" alt="image" src="https://github.com/user-attachments/assets/25e9aa9b-999c-4fb4-b446-f144e86ca938" />
-
-
-<br/>
-
-## 🗺️ Roadmap
-
-- [ ] 🔑 User authentication and private dashboards
-- [ ] 💬 Slack and Discord incident notifications
-- [ ] 🤖 Cloud-hosted AI option
-- [ ] ⏰ Configurable monitoring intervals
-- [ ] 🕓 JSON schema version history
-- [ ] 📄 Exportable monitoring reports
-- [ ] 🔄 Automated testing and CI/CD
-
-<br/>
-
-<div align="center">
-
-## 👨‍💻 Author
-
-**Zaid Kamran**
-
-[![GitHub](https://img.shields.io/badge/GitHub-zaid--kamran-181717?style=for-the-badge&logo=github)](https://github.com/zaid-kamran)
-
-*Built as a deep dive into backend engineering, Go concurrency, REST APIs, PostgreSQL, local AI inference and cloud deployment.*
-
-<br/>
-
-⭐ **If you like this project, give it a star!** ⭐
-
-</div>
+Credits and context
+NORGUARD is a rebuild of the DataVakt prototype. FjordGuard, a separate earlier project, covered prompt injection — NORGUARD deliberately does not.

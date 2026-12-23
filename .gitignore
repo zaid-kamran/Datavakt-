@@ -1,4 +1,4 @@
-# Go build output
+﻿# Go build output
 *.exe
 *.test
 datavakt.exe
@@ -7,6 +7,7 @@ datavakt.exe
 .env
 backend/.env
 frontend/.env.local
+!.env.example
 
 # Node
 **/node_modules/
@@ -27,7 +28,6 @@ Thumbs.db
 # Go backup files
 *.exe~
 
-# keep the example env file in Git
-!.env.example# Old DataVakt / pre-rebuild code kept locally, not in the repo
+# Old pre-rebuild code kept locally, not tracked
 _old/
 **/_old/
