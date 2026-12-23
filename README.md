@@ -167,3 +167,13 @@ Nothing in the code is hardcoded to localhost; all URLs come from environment va
 
 Credits and context
 NORGUARD is a rebuild of the DataVakt prototype. FjordGuard, a separate earlier project, covered prompt injection — NORGUARD deliberately does not.
+
+## Demo Notes & Disclosures
+- Demo data is shared. Never paste real personal data.
+- Read-only online policies (PUT /api/policies and POST /v1/chat/completions require NORGUARD_ADMIN_TOKEN).
+- First load takes about a minute on free hosting tiers.
+- The model runs on the author's machine, so gateway answers only work while it is online.
+
+## Known Limitations
+- No rate limiting.
+- No dashboard login.
