@@ -96,3 +96,26 @@ func TestSensitiveDataConfig_ActionAndPerKindOverride(t *testing.T) {
 		})
 	}
 }
+func TestDecideSensitive(t *testing.T) {
+	email := []SensitiveMatch{{Kind: "email"}}
+	fnr := []SensitiveMatch{{Kind: "fodselsnummer"}}
+
+	tests := []struct {
+		name    string
+		cfg     sensitiveDataConfig
+		matches []SensitiveMatch
+		want    PolicyAction
+	}{
+		{"default is redact", sensitiveDataConfig{}, email, ActionRedact},
+		{"org-level block", sensitiveDataConfig{Action: "block"}, email, ActionBlock},
+		{"per-kind block", sensitiveDataConfig{Kinds: map[string]string{"fodselsnummer": "block"}}, fnr, ActionBlock},
+		{"per-kind block ignores other kinds", sensitiveDataConfig{Kinds: map[string]string{"fodselsnummer": "block"}}, email, ActionRedact},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := decideSensitive(tc.cfg, tc.matches); got != tc.want {
+				t.Fatalf("expected %s, got %s", tc.want, got)
+			}
+		})
+	}
+}
