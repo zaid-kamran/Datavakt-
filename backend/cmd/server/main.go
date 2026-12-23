@@ -2,7 +2,9 @@
 //
 //    go run ./cmd/server
 //
-// Listens on :8080 (override with NORGUARD_ADDR). Needs DATABASE_URL.
+// Address priority: NORGUARD_ADDR, then PORT (Render/Fly), then :8080.
+// Needs DATABASE_URL. If NORGUARD_ADMIN_TOKEN is set, changing rules and using
+// the gateway require "Authorization: Bearer <token>".
 package main
 
 import (
@@ -18,7 +20,7 @@ import (
 func main() {
     url := os.Getenv("DATABASE_URL")
     if url == "" {
-        log.Fatal("DATABASE_URL is not set. Example: set it with $env:DATABASE_URL = \"postgres://norguard:norguard_dev@localhost:5435/norguard?sslmode=disable\"")
+        log.Fatal("DATABASE_URL is not set. Example: $env:DATABASE_URL = \"postgres://norguard:norguard_dev@localhost:5435/norguard?sslmode=disable\"")
     }
 
     s, err := store.Open(url)
@@ -29,12 +31,21 @@ func main() {
 
     addr := os.Getenv("NORGUARD_ADDR")
     if addr == "" {
-        addr = ":8080"
+        if p := os.Getenv("PORT"); p != "" {
+            addr = ":" + p
+        } else {
+            addr = ":8080"
+        }
+    }
+
+    token := os.Getenv("NORGUARD_ADMIN_TOKEN")
+    if token == "" {
+        log.Println("WARNING: NORGUARD_ADMIN_TOKEN is not set. Anyone who can reach this server can change the rules.")
     }
 
     srv := &http.Server{
         Addr:              addr,
-        Handler:           api.New(s).Routes(),
+        Handler:           withAdminToken(api.New(s).Routes(), token),
         ReadHeaderTimeout: 5 * time.Second,
     }
 
