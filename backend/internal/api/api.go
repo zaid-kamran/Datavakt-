@@ -3,6 +3,7 @@
 package api
 
 import (
+    "bytes"
     "encoding/json"
     "errors"
     "fmt"
@@ -10,6 +11,7 @@ import (
     "net/http"
     "strconv"
     "strings"
+    "unicode/utf8"
 
     "norguard/internal/detect"
     "norguard/internal/policy"
@@ -63,11 +65,20 @@ func writeError(w http.ResponseWriter, status int, msg string) {
     writeJSON(w, status, map[string]string{"error": msg})
 }
 
-// decodeJSON reads the request body with a size limit and rejects unknown fields
-// and trailing garbage. A bad body always produces a clear 400, never a crash.
+// decodeJSON reads the request body with a size limit and rejects unknown fields,
+// trailing garbage and invalid UTF-8. A bad body always produces a clear 400, never a crash.
 func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
-    r.Body = http.MaxBytesReader(w, r.Body, maxPromptBytes)
-    dec := json.NewDecoder(r.Body)
+    // Read the body with a size limit first, so we can validate UTF-8 and
+    // still let the JSON decoder see the whole thing.
+    body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxPromptBytes))
+    if err != nil {
+        return err
+    }
+    if !utf8.Valid(body) {
+        return errors.New("request body is not valid UTF-8")
+    }
+
+    dec := json.NewDecoder(bytes.NewReader(body))
     dec.DisallowUnknownFields()
     if err := dec.Decode(dst); err != nil {
         return err
