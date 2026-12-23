@@ -1,73 +1,104 @@
 ﻿"use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api, type IncidentAll } from "../../lib/norguard-api";
+import { api, Event } from "@/lib/api";
+
+function DecisionBadge({ d }: { d: string }) {
+  const styles: Record<string, string> = {
+    allow: "bg-emerald-900/40 text-emerald-300 border-emerald-700/50",
+    warn: "bg-amber-900/40 text-amber-300 border-amber-700/50",
+    block: "bg-red-900/40 text-red-300 border-red-700/50",
+  };
+  return (
+    <span
+      className={`inline-block rounded border px-2 py-0.5 text-xs uppercase ${styles[d] || ""}`}
+    >
+      {d}
+    </span>
+  );
+}
 
 export default function IncidentsPage() {
-  const [items, setItems] = useState<IncidentAll[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [events, setEvents] = useState<Event[]>([]);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    api
-      .listIncidentsAll("1")
-      .then(setItems)
-      .catch((e) => setError(e instanceof Error ? e.message : "Failed to load"))
-      .finally(() => setLoading(false));
+    let cancelled = false;
+    async function load() {
+      try {
+        const e = await api.events("incidents", 100);
+        if (!cancelled) setEvents(e);
+      } catch (e: any) {
+        if (!cancelled) setError(e.message);
+      }
+    }
+    load();
+    const t = setInterval(load, 5000);
+    return () => {
+      cancelled = true;
+      clearInterval(t);
+    };
   }, []);
 
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100 p-6 md:p-10">
-      <div className="max-w-6xl mx-auto space-y-6">
-        <header className="border-b border-slate-800 pb-5">
-          <Link href="/dashboard" className="text-sm text-emerald-400 hover:text-emerald-300">
-            Back to dashboard
-          </Link>
-          <h1 className="mt-2 text-2xl font-semibold">Incidents</h1>
-          <p className="text-sm text-slate-400">
-            Reliability, security and external API failures in one list.
-          </p>
-        </header>
+    <main className="flex-1 p-6 md:p-10">
+      <div className="max-w-6xl mx-auto">
+        <h1 className="text-2xl md:text-3xl font-semibold tracking-tight mb-2">
+          Incidents
+        </h1>
+        <p className="text-sm text-slate-400 mb-6">
+          Every event where the decision was not allow.
+        </p>
 
-        {error && <p className="text-red-300 text-sm">{error}</p>}
-        {loading && <p className="text-slate-400 text-sm">Loading...</p>}
-        {!loading && !error && items.length === 0 && (
-          <p className="text-slate-400 text-sm">No incidents recorded yet.</p>
-        )}
-
-        {items.length > 0 && (
-          <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/70">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-slate-400 border-b border-slate-800">
-                  <th className="p-3 font-medium">Kind</th>
-                  <th className="p-3 font-medium">Rule</th>
-                  <th className="p-3 font-medium">Description</th>
-                  <th className="p-3 font-medium">Count</th>
-                  <th className="p-3 font-medium">Status</th>
-                  <th className="p-3 font-medium">Action</th>
-                  <th className="p-3 font-medium">Last seen</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((i) => (
-                  <tr key={`${i.kind}-${i.id}`} className="border-b border-slate-800/60">
-                    <td className="p-3">{i.kind}</td>
-                    <td className="p-3">{i.rule || "-"}</td>
-                    <td className="p-3">{i.description}</td>
-                    <td className="p-3 tabular-nums">{i.occurrences}</td>
-                    <td className="p-3">{i.status}</td>
-                    <td className="p-3">{i.policy_action || "-"}</td>
-                    <td className="p-3 text-slate-400">
-                      {new Date(i.last_seen_at).toLocaleString()}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        {error && (
+          <div className="rounded-lg border border-red-500/40 bg-red-950/50 px-4 py-3 text-sm text-red-200 mb-6">
+            {error}
           </div>
         )}
+
+        <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/70">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-slate-400 border-b border-slate-800">
+                <th className="py-2 px-3 font-medium">#</th>
+                <th className="py-2 px-3 font-medium">Time</th>
+                <th className="py-2 px-3 font-medium">Decision</th>
+                <th className="py-2 px-3 font-medium">Reasons</th>
+                <th className="py-2 px-3 font-medium">Prompt</th>
+              </tr>
+            </thead>
+            <tbody>
+              {events.map((e) => (
+                <tr key={e.id} className="border-b border-slate-800/60 align-top">
+                  <td className="py-2 px-3 text-slate-400">{e.id}</td>
+                  <td className="py-2 px-3 text-slate-400 whitespace-nowrap">
+                    {new Date(e.created_at).toLocaleString()}
+                  </td>
+                  <td className="py-2 px-3">
+                    <DecisionBadge d={e.decision} />
+                  </td>
+                  <td className="py-2 px-3 text-slate-300">
+                    <ul className="space-y-0.5">
+                      {e.reasons.map((r, i) => (
+                        <li key={i}>· {r}</li>
+                      ))}
+                    </ul>
+                  </td>
+                  <td className="py-2 px-3 text-slate-300">
+                    {e.redacted_prompt}
+                  </td>
+                </tr>
+              ))}
+              {events.length === 0 && !error && (
+                <tr>
+                  <td colSpan={5} className="py-4 px-3 text-slate-500 text-sm">
+                    No incidents yet.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </main>
   );

@@ -1,141 +1,138 @@
 ﻿"use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api, type AISystem, type IncidentAll, type AgentAction } from "../../lib/norguard-api";
+import Link from "next/link";
+import { api, Stats, Event } from "@/lib/api";
+
+function StatCard({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: number;
+  tone: string;
+}) {
+  return (
+    <div className="rounded-xl border border-slate-800 bg-slate-900/70 px-5 py-4">
+      <div className="text-xs uppercase tracking-widest text-slate-400">
+        {label}
+      </div>
+      <div className={`text-3xl font-semibold mt-1 ${tone}`}>{value}</div>
+    </div>
+  );
+}
+
+function DecisionBadge({ d }: { d: string }) {
+  const styles: Record<string, string> = {
+    allow: "bg-emerald-900/40 text-emerald-300 border-emerald-700/50",
+    warn: "bg-amber-900/40 text-amber-300 border-amber-700/50",
+    block: "bg-red-900/40 text-red-300 border-red-700/50",
+  };
+  return (
+    <span
+      className={`inline-block rounded border px-2 py-0.5 text-xs uppercase ${styles[d] || ""}`}
+    >
+      {d}
+    </span>
+  );
+}
 
 export default function DashboardPage() {
-  const [orgId] = useState("1");
-  const [systems, setSystems] = useState<AISystem[]>([]);
-  const [incidents, setIncidents] = useState<IncidentAll[]>([]);
-  const [actions, setActions] = useState<AgentAction[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [events, setEvents] = useState<Event[]>([]);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setError(null);
-
-    Promise.all([
-      api.listAISystems(orgId),
-      api.listIncidentsAll(orgId),
-      api.listAgentActions(orgId),
-    ])
-      .then(([sys, inc, act]) => {
-        if (!active) return;
-        setSystems(sys);
-        setIncidents(inc);
-        setActions(act);
-      })
-      .catch((err) => {
-        if (!active) return;
-        setError(err instanceof Error ? err.message : "Failed to load");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
+    let cancelled = false;
+    async function load() {
+      try {
+        const [s, e] = await Promise.all([api.stats(), api.events("", 10)]);
+        if (!cancelled) {
+          setStats(s);
+          setEvents(e);
+        }
+      } catch (e: any) {
+        if (!cancelled) setError(e.message);
+      }
+    }
+    load();
+    const t = setInterval(load, 5000);
     return () => {
-      active = false;
+      cancelled = true;
+      clearInterval(t);
     };
-  }, [orgId]);
-
-  const activeIncidents = incidents.filter((i) => i.status !== "resolved").length;
-  const policyViolations = incidents.filter((i) => i.kind === "security").length;
-  const blockedRequests = incidents.filter(
-    (i) => i.kind === "security" && i.policy_action === "block"
-  ).length;
+  }, []);
 
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100 p-6 md:p-10">
-      <div className="max-w-6xl mx-auto space-y-8">
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
-          <div>
-            <p className="text-xs uppercase tracking-widest text-emerald-400">
-              NORGUARD AI · Org #{orgId}
-            </p>
-            <h1 className="text-2xl md:text-3xl font-semibold tracking-tight">
-              AI Security &amp; Governance Dashboard
-            </h1>
-          </div>
-          <nav className="flex flex-wrap items-center gap-4 text-sm">
-            <Link className="text-slate-300 hover:text-white transition-colors" href="/ai-systems">AI Systems</Link>
-            <Link className="text-slate-300 hover:text-white transition-colors" href="/incidents">Incidents</Link>
-            <Link className="text-slate-300 hover:text-white transition-colors" href="/security">Security</Link>
-            <Link className="text-slate-300 hover:text-white transition-colors" href="/policies">Policies</Link>
-            <Link className="text-slate-300 hover:text-white transition-colors" href="/agents">Agents</Link>
-            <Link className="text-slate-300 hover:text-white transition-colors" href="/evaluations">Evaluations</Link>
-            <Link className="text-slate-300 hover:text-white transition-colors" href="/external-apis">External APIs</Link>
-          </nav>
-        </header>
+    <main className="flex-1 p-6 md:p-10">
+      <div className="max-w-6xl mx-auto">
+        <h1 className="text-2xl md:text-3xl font-semibold tracking-tight mb-6">
+          Dashboard
+        </h1>
 
         {error && (
-          <div className="rounded-lg border border-red-500/40 bg-red-950/50 px-4 py-3 text-sm text-red-200">
-            {error}. Check the API address setting in Vercel and redeploy if needed.
+          <div className="rounded-lg border border-red-500/40 bg-red-950/50 px-4 py-3 text-sm text-red-200 mb-6">
+            {error}
           </div>
         )}
 
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-            <div className="text-sm text-slate-400">Registered AI Systems</div>
-            <div className="mt-2 text-3xl font-semibold tabular-nums">
-              {loading ? "—" : systems.length}
-            </div>
+        {stats && (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+            <StatCard label="Total" value={stats.total} tone="text-slate-100" />
+            <StatCard label="Allowed" value={stats.allowed} tone="text-emerald-400" />
+            <StatCard label="Warned" value={stats.warned} tone="text-amber-400" />
+            <StatCard label="Blocked" value={stats.blocked} tone="text-red-400" />
           </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-            <div className="text-sm text-slate-400">Active Incidents</div>
-            <div className="mt-2 text-3xl font-semibold tabular-nums text-amber-300">
-              {loading ? "—" : activeIncidents}
-            </div>
-          </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-            <div className="text-sm text-slate-400">Security Policy Violations</div>
-            <div className="mt-2 text-3xl font-semibold tabular-nums text-rose-300">
-              {loading ? "—" : policyViolations}
-            </div>
-          </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-            <div className="text-sm text-slate-400">Blocked Requests</div>
-            <div className="mt-2 text-3xl font-semibold tabular-nums text-orange-300">
-              {loading ? "—" : blockedRequests}
-            </div>
-          </div>
-        </section>
+        )}
 
-        <section className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-          <h2 className="text-sm font-medium text-slate-300 mb-3">Recent Agent Actions</h2>
-          {loading && <p className="text-sm text-slate-400">Loading...</p>}
-          {!loading && actions.length === 0 && (
-            <p className="text-sm text-slate-400">No agent actions recorded yet.</p>
-          )}
-          {actions.length > 0 && (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-slate-400 border-b border-slate-800">
-                    <th className="py-2 pr-4 font-medium">Status</th>
-                    <th className="py-2 pr-4 font-medium">Action</th>
-                    <th className="py-2 pr-4 font-medium">Reason</th>
-                    <th className="py-2 font-medium">When</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {actions.map((a) => (
-                    <tr key={a.id} className="border-b border-slate-800/60">
-                      <td className="py-2 pr-4">{a.status}</td>
-                      <td className="py-2 pr-4">{a.policy_action || "—"}</td>
-                      <td className="py-2 pr-4">{a.policy_reason || "—"}</td>
-                      <td className="py-2 text-slate-400">
-                        {new Date(a.created_at).toLocaleString()}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-sm uppercase tracking-widest text-slate-400">
+            Newest events
+          </h2>
+          <Link
+            href="/incidents"
+            className="text-xs text-emerald-400 hover:text-emerald-300"
+          >
+            View incidents →
+          </Link>
+        </div>
+
+        <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/70">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-slate-400 border-b border-slate-800">
+                <th className="py-2 px-3 font-medium">#</th>
+                <th className="py-2 px-3 font-medium">Time</th>
+                <th className="py-2 px-3 font-medium">Decision</th>
+                <th className="py-2 px-3 font-medium">Prompt</th>
+              </tr>
+            </thead>
+            <tbody>
+              {events.map((e) => (
+                <tr key={e.id} className="border-b border-slate-800/60">
+                  <td className="py-2 px-3 text-slate-400">{e.id}</td>
+                  <td className="py-2 px-3 text-slate-400 whitespace-nowrap">
+                    {new Date(e.created_at).toLocaleTimeString()}
+                  </td>
+                  <td className="py-2 px-3">
+                    <DecisionBadge d={e.decision} />
+                  </td>
+                  <td className="py-2 px-3 text-slate-300">
+                    {e.redacted_prompt}
+                  </td>
+                </tr>
+              ))}
+              {events.length === 0 && !error && (
+                <tr>
+                  <td colSpan={4} className="py-4 px-3 text-slate-500 text-sm">
+                    No events yet. Try the Security page.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </main>
   );

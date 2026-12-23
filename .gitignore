@@ -1,14 +1,16 @@
-# Go build output
+﻿# Go build output
 *.exe
+*.test
 datavakt.exe
 
 # Environment
 .env
 backend/.env
 frontend/.env.local
+!.env.example
 
 # Node
-frontend/node_modules
+**/node_modules/
 frontend/.next
 
 # Python
@@ -26,5 +28,6 @@ Thumbs.db
 # Go backup files
 *.exe~
 
-# keep the example env file in Git
-!.env.example
+# Old pre-rebuild code kept locally, not tracked
+_old/
+**/_old/
