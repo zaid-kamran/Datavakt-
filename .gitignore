@@ -28,4 +28,6 @@ Thumbs.db
 *.exe~
 
 # keep the example env file in Git
-!.env.example
+!.env.example# Old DataVakt / pre-rebuild code kept locally, not in the repo
+_old/
+**/_old/
