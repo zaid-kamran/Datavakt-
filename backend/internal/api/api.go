@@ -36,6 +36,7 @@ func (s *Server) Routes() http.Handler {
     mux.HandleFunc("GET /api/stats", s.handleStats)
     mux.HandleFunc("GET /api/policies", s.handleGetPolicies)
     mux.HandleFunc("PUT /api/policies", s.handlePutPolicy)
+    mux.HandleFunc("POST /v1/chat/completions", s.handleChatCompletions)
     return withCORS(mux)
 }
 
@@ -68,8 +69,6 @@ func writeError(w http.ResponseWriter, status int, msg string) {
 // decodeJSON reads the request body with a size limit and rejects unknown fields,
 // trailing garbage and invalid UTF-8. A bad body always produces a clear 400, never a crash.
 func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
-    // Read the body with a size limit first, so we can validate UTF-8 and
-    // still let the JSON decoder see the whole thing.
     body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxPromptBytes))
     if err != nil {
         return err
