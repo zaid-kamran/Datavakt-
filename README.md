@@ -208,7 +208,7 @@ Checked by hand against a running server:
 
 | Part | Where | Settings |
 |---|---|---|
-| Database | Neon | Connection string with `sslmode=require` |
+| Database | Neon | Use the **direct** connection string (host without `-pooler`) with `sslmode=require`. For a pooled string, add `&binary_parameters=yes` |
 | Backend | Render web service | Root directory `backend`, build `go build -o server ./cmd/server`, start `./server`, env `DATABASE_URL` and `NORGUARD_ADMIN_TOKEN` |
 | Frontend | Vercel | Root directory `frontend`, env `NEXT_PUBLIC_API_URL` set for **Production**, then redeploy |
 
