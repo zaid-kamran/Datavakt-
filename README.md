@@ -1,6 +1,4 @@
-cd C:\Users\zaidk\Projects\datavakt
 
-$readme = @'
 <div align="center">
 
 # 🛡️ NORGUARD
@@ -263,7 +261,3 @@ See [LICENSE](LICENSE).
 [![GitHub](https://img.shields.io/badge/GitHub-zaid--kamran-181717?style=for-the-badge&logo=github)](https://github.com/zaid-kamran)
 
 </div>
-'@
-
-[IO.File]::WriteAllText("$PWD\README.md", $readme, [Text.UTF8Encoding]::new($false))
-Get-Content .\README.md -TotalCount 3
